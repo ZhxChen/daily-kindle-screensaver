@@ -1,0 +1,109 @@
+# Daily Kindle Screensaver
+
+A dynamic screensaver updater designed for jailbroken Kindle devices. It automatically fetches and updates your Kindle lock screen with custom PNG images (like a weather and calendar dashboard) from a configured URL at scheduled intervals.
+
+> [!NOTE]  
+> This extension replaces the Kindle's built-in screensaver by redirecting the system screensaver directory to a user-accessible location. It does **not** require the LinkSS (Screensavers Hack) extension.
+
+---
+
+## 🌟 Features
+
+* **Dynamic Updating**: Automatically wake up and fetch your personalized daily weather/calendar dashboard.
+* **Smart WiFi Control**: Automatically turns WiFi on during updates and turns it back off afterward to maximize battery life (if WiFi was off initially).
+* **Screensaver Redirect**: Replaces the system screensaver directory with a symlink to a custom directory, eliminating the need for the LinkSS plugin.
+* **Robust Verification**: Before overwriting the active screensaver, the download is checked for:
+  * File size bounds (non-empty & size limits).
+  * Valid PNG format header and integrity, preventing corrupted lock screens or captive-portal HTML replacements.
+* **Adaptive Network Test**: Automatically extracts the host domain from your image URI and tests network connectivity directly against your server, removing hardcoded fallback domains.
+* **Flexible Schedules**: Define different update intervals for different times of the day (e.g., update every 15 minutes during the day, and every 4 hours at night).
+
+---
+
+## 📋 Prerequisites
+
+Before installing, ensure your Kindle meets the following requirements:
+1. **Jailbroken Kindle** with firmware 5.x or newer.
+2. **KUAL (Kindle Unified Application Launcher)** v2 or later installed.
+
+---
+
+## 🚀 Installation
+
+1. Download or clone this repository.
+2. Connect your Kindle to your PC or SSH into it.
+3. Copy the entire `daily-kindle-screensaver-client` folder into the Kindle's extensions directory:
+   ```text
+   /mnt/us/extensions/daily-kindle-screensaver-client
+   ```
+4. Open KUAL on your Kindle and navigate to the **Daily-Kindle-Screensaver** section.
+5. Select **Enable screensaver redirect** to activate the screensaver redirect. This will:
+   - Back up the original system screensaver directory
+   - Create a symlink from the system path to `/mnt/us/extensions/daily-kindle-screensaver-client/screensavers`
+   - The Kindle will now use images from this directory as its lock screen
+
+---
+
+## ⚙️ Configuration
+
+Open and edit `bin/config.sh` in a plain text editor (ensure it supports **Unix line endings**, such as VS Code, Notepad++, or Vim).
+
+### Key Parameters
+
+| Variable | Default Value | Description |
+| :--- | :--- | :--- |
+| `IMAGE_URI` | `""` | **(Required)** The full URL to your dashboard PNG image. The server controls output resolution via `width`/`height` query params (e.g. `http://server:3000/screensaver.png?width=758&height=1024`). |
+| `REDIRECT_SCREENSAVER_DIR` | `/mnt/us/extensions/daily-kindle-screensaver-client/screensavers` | The directory where downloaded screensaver images are stored. |
+| `SCREENSAVER_FILENAME` | `bg_ss00.png` | The filename for the downloaded screensaver image. Kindle expects `bg_ssXX.png` format. |
+| `DEFAULTINTERVAL` | `300` | Fallback update interval in **minutes** if no schedules fit (default: 5 hours). |
+| `SCHEDULE` | `"00:00-06:00=240 06:00-22:00=120 22:00-24:00=240"` | Hourly schedule for updates. Format: `START-END=INTERVAL` (in minutes). |
+| `NETWORK_TIMEOUT` | `30` | Time in seconds to wait for WiFi to connect on wakeup before aborting the update. |
+| `MAX_IMAGE_SIZE`| `5242880` (5MB) | Maximum allowed size of the downloaded image to prevent corrupt downloads. |
+| `DISABLE_WIFI` | `0` | Set to `1` to always disable WiFi after updates, even if it was on initially. |
+| `LOGGING` | `1` | Whether to create log output (`1`) or not (`0`). |
+| `LOGFILE` | `/dev/stderr` | Log destination — `/dev/stderr` for console output, or an absolute file path. |
+| `RTC` | `0` | The real-time clock to use (`0`, `1`, or `2`). |
+| `TMPFILE` | `/tmp/tmp.daily-kindle-screensaver.png` | Temporary file path for downloading the screensaver image before verification. |
+
+---
+
+## 📱 How to Use
+
+### KUAL Menu Launcher
+Open KUAL on your Kindle and navigate to the **Daily-Kindle-Screensaver** section:
+* **Update now**: Manually triggers an immediate image fetch and screen refresh.
+* **Enable auto-download**: Installs the background Upstart daemon service to wake the Kindle and update on schedule.
+* **Disable auto-download**: Stops the daemon service and uninstalls the automatic scheduler.
+* **Enable screensaver redirect**: Activates the screensaver redirect (symlinks system screensaver path to custom directory).
+* **Disable screensaver redirect**: Restores the original system screensaver directory from backup.
+* **Run Diagnostics**: Checks the system configuration and reports any issues.
+
+### Manual Debugging via SSH
+To test whether the script runs correctly on your device, SSH into the Kindle and run:
+```bash
+/mnt/us/extensions/daily-kindle-screensaver-client/bin/scheduler.sh &
+```
+
+---
+
+## 🗑️ Uninstalling
+
+1. Open KUAL on your Kindle and select **Disable auto-download** to stop the daemon safely.
+2. Select **Disable redirect** to restore the original system screensaver.
+3. Delete the `daily-kindle-screensaver-client` folder from `/mnt/us/extensions/`.
+4. (Optional) The temporary download file at `/tmp/tmp.daily-kindle-screensaver.png` will be automatically cleaned up on reboot.
+
+---
+
+## 👥 Credits & Attribution
+
+This project is adapted from the original `onlinescreensaver` project:
+* **Original Thread**: Created by **peterson** on the [MobileRead Forum](https://www.mobileread.com/forums/showthread.php?t=236104).
+
+The screensaver redirect mechanism is inspired by the [custom_screensaver](https://github.com/jjss520/custom_screensaver) project.
+
+---
+
+## 📄 License
+
+This project is licensed under the [MIT License](LICENSE).

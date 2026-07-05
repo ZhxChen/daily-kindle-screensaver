@@ -1,0 +1,20 @@
+{
+	"items": [
+		{"name": "Daily-Kindle-Screensaver",
+			"items" : [
+				{"name": "Update now",            "priority":0, "action": "bin/update.sh"},
+				{"name": "Enable auto-download",  "priority":0, "action": "bin/enable.sh",  "if": "\"/etc/upstart/daily-kindle-screensaver.conf\" -f !" },
+				{"name": "Disable auto-download", "priority":0, "action": "bin/disable.sh", "if": "\"/etc/upstart/daily-kindle-screensaver.conf\" -f" },
+				{"name": "Enable screensaver redirect",  "priority":0, "action": "bin/install_redirect.sh",
+					"if": "\"/mnt/us/extensions/daily-kindle-screensaver-client/bin/redirect.flag\" -f !",
+					"refresh": true
+				},
+				{"name": "Disable screensaver redirect", "priority":0, "action": "bin/restore_redirect.sh",
+					"if": "\"/mnt/us/extensions/daily-kindle-screensaver-client/bin/redirect.flag\" -f",
+					"refresh": true
+				},
+				{"name": "Run Diagnostics",       "priority":0, "action": "bin/diagnose.sh"}
+			]
+		}
+	]
+}

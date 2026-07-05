@@ -1,0 +1,61 @@
+# Dependency directories
+node_modules/
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# Debug logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.log
+
+# Environments and secrets
+.env
+.env.*
+!.env.example
+!**/.env.example
+.env.local
+.env.*.local
+*.env
+
+# Temporary files
+**/tmp/*
+!**/tmp/.gitkeep
+
+# IDE and Editor configurations
+.vscode/
+.idea/
+.claude/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Project-specific ignores (daily-kindle-screensaver-server)
+preview.html
+design-rules.md
+docker-compose.dev.yml
+/daily-kindle-screensaver-server/index-preview.html
+/daily-kindle-screensaver-server/DESIGN.md
+/daily-kindle-screensaver-server/dashboard-design-rules.md
+/daily-kindle-screensaver-server/dashboard-preview.html
+
+# Tool configurations
+CLAUDE.md
+
+

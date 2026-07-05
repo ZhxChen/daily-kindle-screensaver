@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  screensaver-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kindle-screensaver-server
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - HOST=0.0.0.0
+      - QWEATHER_API_KEY=YOUR_QWEATHER_API_KEY
+      - QWEATHER_API_HOST=YOUR_QWEATHER_API_HOST
+      - TZ=Asia/Shanghai
+    restart: unless-stopped

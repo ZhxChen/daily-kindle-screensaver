@@ -1,0 +1,16 @@
+node_modules
+dist
+tmp
+.env
+.git
+.DS_Store
+
+# IDE and Tool configurations
+.vscode
+.idea
+.claude
+
+# Documentation and Design Drafts
+*.md
+*-preview.html
+preview.html

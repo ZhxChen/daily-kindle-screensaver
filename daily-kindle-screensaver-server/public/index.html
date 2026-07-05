@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kindle 屏保配置</title>
+<style>
+  /* ============================================================
+     Anthropic-inspired editorial UI (per DESIGN.md):
+     warm cream canvas, coral primary CTA, slab-serif display
+     headlines, humanist sans body, cream→dark surface rhythm.
+     ============================================================ */
+  :root{
+    --canvas:#faf9f5;
+    --surface-soft:#f5f0e8;
+    --surface-card:#efe9de;
+    --surface-cream-strong:#e8e0d2;
+    --surface-dark:#181715;
+    --surface-dark-elevated:#252320;
+    --surface-dark-soft:#1f1e1b;
+    --hairline:#e6dfd8;
+    --hairline-soft:#ebe6df;
+    --ink:#141413;
+    --body-strong:#252523;
+    --body:#3d3d3a;
+    --muted:#6c6a64;
+    --muted-soft:#8e8b82;
+    --primary:#cc785c;
+    --primary-active:#a9583e;
+    --on-primary:#ffffff;
+    --on-dark:#faf9f5;
+    --on-dark-soft:#a09d96;
+    --success:#5db872;
+    --error:#c64545;
+    --serif:"Tiempos Headline",Garamond,"Times New Roman",Georgia,serif;
+    --sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",Roboto,sans-serif;
+    --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --r-md:8px; --r-lg:12px; --r-xl:16px; --r-pill:9999px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{background:var(--canvas);color:var(--ink);font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;font-size:16px;line-height:1.55;}
+  a{color:var(--primary);text-decoration:none;}
+
+  /* ── Top nav ─────────────────────────────────────── */
+  .topnav{height:64px;display:flex;align-items:center;gap:12px;
+    padding:0 32px;border-bottom:1px solid var(--hairline);}
+  .spike{width:18px;height:18px;color:var(--ink);}
+  .wordmark{font-family:var(--serif);font-size:20px;font-weight:400;letter-spacing:-.01em;}
+  .wordmark b{color:var(--primary);font-weight:400;}
+  .nav-spacer{flex:1;}
+  .nav-link{font-size:14px;font-weight:500;color:var(--muted);}
+
+  /* ── Hero ────────────────────────────────────────── */
+  .hero{max-width:1200px;margin:0 auto;padding:64px 32px 32px;}
+  .hero h1{font-family:var(--serif);font-weight:400;font-size:48px;line-height:1.1;
+    letter-spacing:-1px;color:var(--ink);}
+  .hero p{margin-top:14px;font-size:17px;color:var(--body);max-width:640px;}
+
+  /* ── Main layout ─────────────────────────────────── */
+  .wrap{max-width:1200px;margin:0 auto;padding:16px 32px 96px;
+    display:grid;grid-template-columns:minmax(0,420px) 1fr;gap:32px;align-items:start;}
+
+  .card{background:var(--surface-card);border-radius:var(--r-lg);padding:32px;}
+  .card h2{font-family:var(--serif);font-weight:400;font-size:24px;letter-spacing:-.3px;
+    margin-bottom:4px;}
+  .card .sub{font-size:14px;color:var(--muted);margin-bottom:24px;}
+
+  .field{margin-bottom:22px;}
+  .field:last-child{margin-bottom:0;}
+  label.lbl{display:block;font-size:13px;font-weight:500;color:var(--muted);
+    margin-bottom:8px;letter-spacing:.02em;}
+  .lbl .hint{color:var(--muted-soft);font-weight:400;}
+
+  select, input[type=text]{
+    width:100%;height:40px;padding:0 14px;font-family:var(--sans);font-size:15px;
+    color:var(--ink);background:var(--canvas);border:1px solid var(--hairline);
+    border-radius:var(--r-md);appearance:none;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'><path d='M1 1l5 5 5-5' stroke='%236c6a64' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+    background-repeat:no-repeat;background-position:right 14px center;
+  }
+  select:focus, input:focus{outline:none;border-color:var(--primary);
+    box-shadow:0 0 0 3px rgba(204,120,92,.15);}
+  .row3{display:grid;grid-template-columns:1fr;gap:12px;}
+
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+  .seg label{position:relative;}
+  .seg input{position:absolute;opacity:0;pointer-events:none;}
+  .seg span{display:flex;align-items:center;justify-content:center;height:40px;
+    font-size:14px;font-weight:500;color:var(--body);background:var(--canvas);
+    border:1px solid var(--hairline);border-radius:var(--r-md);cursor:pointer;
+    transition:background .12s,color .12s,border-color .12s;}
+  .seg input:checked + span{background:var(--ink);color:var(--on-dark);border-color:var(--ink);}
+  .seg input:focus-visible + span{box-shadow:0 0 0 3px rgba(204,120,92,.15);}
+
+  .check{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:15px;color:var(--body-strong);}
+  .check input{width:18px;height:18px;accent-color:var(--primary);cursor:pointer;}
+
+  .res-note{font-size:13px;color:var(--muted-soft);margin-top:8px;font-variant-numeric:tabular-nums;}
+
+  /* ── Preview (right) ─────────────────────────────── */
+  .preview-card{background:var(--surface-card);border-radius:var(--r-lg);padding:32px;}
+  .preview-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:18px;}
+  .preview-head h2{font-family:var(--serif);font-weight:400;font-size:24px;letter-spacing:-.3px;}
+  .btn-ghost{font-family:var(--sans);font-size:13px;font-weight:500;color:var(--body);
+    background:var(--canvas);border:1px solid var(--hairline);border-radius:var(--r-md);
+    padding:8px 14px;cursor:pointer;}
+  .btn-ghost:hover{border-color:var(--muted);}
+  .preview-stage{background:var(--canvas);border:1px solid var(--hairline-soft);
+    border-radius:var(--r-lg);padding:24px;display:flex;align-items:center;justify-content:center;
+    min-height:420px;}
+  .preview-stage img{max-width:100%;max-height:640px;border-radius:var(--r-md);
+    box-shadow:0 1px 3px rgba(20,20,19,.08);display:block;}
+  .preview-empty{color:var(--muted-soft);font-size:14px;}
+  .preview-meta{margin-top:14px;font-size:13px;color:var(--muted-soft);
+    font-variant-numeric:tabular-nums;display:flex;gap:18px;flex-wrap:wrap;}
+
+  /* ── URL output (dark code window) ───────────────── */
+  .url-card{background:var(--surface-dark);border-radius:var(--r-lg);padding:28px 32px;}
+  .url-card .url-title{font-family:var(--serif);font-weight:400;font-size:20px;
+    color:var(--on-dark);letter-spacing:-.2px;margin-bottom:4px;}
+  .url-card .url-sub{font-size:13px;color:var(--on-dark-soft);margin-bottom:18px;}
+  .url-row{display:flex;gap:12px;align-items:stretch;}
+  .url-box{flex:1;min-width:0;font-family:var(--mono);font-size:13px;line-height:1.6;
+    color:var(--on-dark);background:var(--surface-dark-soft);border:1px solid var(--surface-dark-elevated);
+    border-radius:var(--r-md);padding:12px 14px;overflow:auto;white-space:pre-wrap;word-break:break-all;}
+  .btn-primary{flex:none;font-family:var(--sans);font-size:14px;font-weight:500;
+    color:var(--on-primary);background:var(--primary);border:none;border-radius:var(--r-md);
+    padding:0 20px;height:auto;cursor:pointer;transition:background .12s;}
+  .btn-primary:hover{background:var(--primary-active);}
+  .btn-primary.copied{background:var(--success);}
+  .url-foot{margin-top:14px;font-size:13px;color:var(--on-dark-soft);}
+
+  .full{grid-column:1 / -1;}
+
+  @media (max-width:900px){
+    .wrap{grid-template-columns:1fr;}
+    .hero h1{font-size:36px;}
+  }
+</style>
+</head>
+<body>
+
+<!-- Top nav -->
+<nav class="topnav">
+  <svg class="spike" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M12 0l2.2 9.8L24 12l-9.8 2.2L12 24l-2.2-9.8L0 12l9.8-2.2z"/>
+  </svg>
+  <div class="wordmark">Kindle 屏保<b>配置</b></div>
+  <div class="nav-spacer"></div>
+  <a class="nav-link" href="/preview.svg?mock=1" target="_blank">SVG 预览</a>
+</nav>
+
+<!-- Hero -->
+<header class="hero">
+  <h1>自定义你的 Kindle 屏保</h1>
+  <p>选择设备型号与地区，调节颜色模式与显示层级，实时预览生成的屏保图，并复制最终 URL 填入 Kindle 端的 <code>IMAGE_URI</code>。</p>
+</header>
+
+<main class="wrap">
+
+  <!-- Left: configuration -->
+  <section class="card">
+    <h2>参数设置</h2>
+    <div class="sub">所有选项即时反映到右侧预览。</div>
+
+    <div class="field">
+      <label class="lbl" for="device">设备型号</label>
+      <select id="device"></select>
+      <div class="res-note" id="resNote"></div>
+    </div>
+
+    <div class="field">
+      <label class="lbl">地区 <span class="hint">（省 → 市 → 区县，级联选择）</span></label>
+      <div class="row3">
+        <select id="province" aria-label="省"></select>
+        <select id="city" aria-label="市"></select>
+        <select id="district" aria-label="区县"></select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="lbl">颜色模式</label>
+      <div class="seg" id="nightSeg">
+        <label><input type="radio" name="night" value="auto" checked><span>自动</span></label>
+        <label><input type="radio" name="night" value="off"><span>浅色</span></label>
+        <label><input type="radio" name="night" value="on"><span>深色</span></label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="check">
+        <input type="checkbox" id="displayTag" checked>
+        <span>显示 2 级地区名称（同时显示区县与地级市）</span>
+      </label>
+      <label class="check" style="margin-top:10px;">
+        <input type="checkbox" id="displaySuffix" checked>
+        <span>显示「区 / 县 / 市」等称谓</span>
+      </label>
+      <div class="res-note" id="dlNote"></div>
+    </div>
+  </section>
+
+  <!-- Right: preview -->
+  <section class="preview-card">
+    <div class="preview-head">
+      <h2>实时预览</h2>
+      <button class="btn-ghost" id="refreshBtn" type="button">刷新预览</button>
+    </div>
+    <div class="preview-stage">
+      <img id="preview" alt="屏保预览" />
+    </div>
+    <div class="preview-meta" id="previewMeta"></div>
+  </section>
+
+  <!-- Full width: URL output -->
+  <section class="url-card full">
+    <div class="url-title">生成的图片 URL</div>
+    <div class="url-sub">复制此地址填入 Kindle 端 <code>config.sh</code> 的 <code>IMAGE_URI</code>。</div>
+    <div class="url-row">
+      <div class="url-box" id="urlBox"></div>
+      <button class="btn-primary" id="copyBtn" type="button">复制</button>
+    </div>
+    <div class="url-foot" id="urlFoot"></div>
+  </section>
+
+</main>
+
+<script>
+// City data is fetched at runtime from /cities.json (pre-built from the CSV).
+// Structure: { "省ZH|省EN": { "市ZH|市EN": { "区ZH|区EN": "Location_ID" } } }.
+// The Location_ID lets the server skip the GeoAPI lookup entirely.
+let CITIES = {};
+
+async function loadCities() {
+  const resp = await fetch("/cities.json");
+  if (!resp.ok) throw new Error("Failed to load city list: " + resp.status);
+  CITIES = await resp.json();
+}
+
+// Device model → resolution (width=长边, height=短边; 服务端横屏渲染后 rotate 270 得竖屏).
+const DEVICES = [
+  { id:"KS",   name:"Kindle Scribe (KS)",                w:2480, h:1860 },
+  { id:"KPW5", name:"Kindle Paperwhite 5 (KPW5)",        w:1648, h:1236 },
+  { id:"KPW6", name:"Kindle Paperwhite 2024 / 12th (KPW6)", w:1680, h:1264 },
+  { id:"KO2",  name:"Kindle Oasis 2 (KO2)",              w:1680, h:1264 },
+  { id:"KO3",  name:"Kindle Oasis 3 (KO3)",              w:1680, h:1264 },
+  { id:"KO1",  name:"Kindle Oasis (KO1)",                w:1680, h:1264 },
+  { id:"K11",  name:"Kindle 11 (K11)",                   w:1448, h:1072 },
+  { id:"KPW4", name:"Kindle Paperwhite 4 (KPW4)",        w:1448, h:1072 },
+  { id:"KPW3", name:"Kindle Paperwhite 3 (KPW3)",        w:1448, h:1072 },
+  { id:"KV",   name:"Kindle Voyage (KV)",                w:1448, h:1072 },
+  { id:"KPW2", name:"Kindle Paperwhite 2 (KPW2)",        w:1024, h:758  },
+  { id:"KPW1", name:"Kindle Paperwhite 1 (KPW1)",        w:1024, h:758  },
+  { id:"K8",   name:"Kindle 8 (K8, 558 入门版)",         w:800,  h:600  },
+  { id:"K7",   name:"Kindle 7 (K7, 499 入门版)",         w:800,  h:600  },
+];
+const DEFAULT_DEVICE = "KO3";
+
+// Base URL: relative to the current page (served by the screensaver server).
+const BASE = location.origin;
+
+const $ = (id) => document.getElementById(id);
+const deviceSel = $("device");
+const provinceSel = $("province");
+const citySel = $("city");
+const districtSel = $("district");
+const resNote = $("resNote");
+const previewImg = $("preview");
+const previewMeta = $("previewMeta");
+const urlBox = $("urlBox");
+const urlFoot = $("urlFoot");
+const copyBtn = $("copyBtn");
+const refreshBtn = $("refreshBtn");
+
+// --- populate devices ---
+DEVICES.forEach(d => {
+  const o = document.createElement("option");
+  o.value = d.id; o.textContent = `${d.name} — ${d.w}×${d.h}`;
+  deviceSel.appendChild(o);
+});
+deviceSel.value = DEFAULT_DEVICE;
+
+// --- cascading region dropdowns ---
+// CITIES keys/values are "中文|English" pairs. Dropdowns display the ZH half
+// and use the full "ZH|EN" key as the option value; callers split off the EN
+// half when building URLs (English for the final URL, ZH for the mock preview).
+const splitPair = (s) => { const i = s.indexOf('|'); return [s.slice(0, i), s.slice(i + 1)]; };
+
+function fillProvinces() {
+  provinceSel.innerHTML = "";
+  Object.keys(CITIES).forEach(p => {
+    const [zh] = splitPair(p);
+    const o = document.createElement("option"); o.value = p; o.textContent = zh;
+    provinceSel.appendChild(o);
+  });
+}
+function fillCities(province) {
+  citySel.innerHTML = "";
+  const cities = CITIES[province] || {};
+  Object.keys(cities).forEach(c => {
+    const [zh] = splitPair(c);
+    const o = document.createElement("option"); o.value = c; o.textContent = zh;
+    citySel.appendChild(o);
+  });
+}
+function fillDistricts(province, city) {
+  districtSel.innerHTML = "";
+  const districts = (CITIES[province] || {})[city] || {};
+  Object.keys(districts).forEach(d => {
+    const [zh] = splitPair(d);
+    const o = document.createElement("option"); o.value = d; o.textContent = zh;
+    districtSel.appendChild(o);
+  });
+}
+
+// --- state → params ---
+function currentDevice() { return DEVICES.find(d => d.id === deviceSel.value) || DEVICES[0]; }
+function nightValue() {
+  const el = document.querySelector('input[name="night"]:checked');
+  return el ? el.value : "auto";
+}
+// displayTag is a hex bitmask (0–F) packed from two checkboxes:
+//   bit 0 (0x1): showAdm2   — 显示 2 级地区名称（地级市）
+//   bit 1 (0x2): showSuffix — 显示 区/县/市 称谓
+//   bits 2–3 reserved for future use → 16 values total.
+function displayTagHex() {
+  let bits = 0;
+  if ($("displayTag").checked) bits |= 0x1;
+  if ($("displaySuffix").checked) bits |= 0x2;
+  return bits.toString(16).toUpperCase(); // "0".."F"
+}
+// Returns the ZH/EN halves of the selected province/city/district plus the
+// district's Location_ID (looked up from the CITIES map).
+function regionParts() {
+  const [provZh, provEn] = splitPair(provinceSel.value || "|");
+  const [cityZh, cityEn] = splitPair(citySel.value || "|");
+  const [distZh, distEn] = splitPair(districtSel.value || "|");
+  const distId = (CITIES[provinceSel.value] || {})[citySel.value] || {};
+  return { provZh, provEn, cityZh, cityEn, distZh, distEn, distId: distId[districtSel.value] || "" };
+}
+function buildParams(forPreview) {
+  const dev = currentDevice();
+  const r = regionParts();
+  // Both URLs carry only locationId; the server reverse-looks-up the display
+  // name from cities.json, so locationName/locationAdm2/locationAdm1 are not
+  // needed. Preview additionally uses mock=1 (no API call) and norotate=1
+  // (upright landscape render for the browser; Kindle URL keeps the rotation).
+  const p = {
+    width: dev.w,
+    height: dev.h,
+    night: nightValue(),
+    displayTag: displayTagHex(),
+  };
+  if (r.distId) p.locationId = r.distId;
+  if (forPreview) {
+    p.mock = 1;
+    p.norotate = 1;
+  }
+  // omit empty
+  Object.keys(p).forEach(k => { if (p[k] === "" || p[k] == null) delete p[k]; });
+  return p;
+}
+function buildQuery(params) {
+  const sp = new URLSearchParams();
+  Object.keys(params).forEach(k => sp.set(k, params[k]));
+  return sp.toString();
+}
+
+// --- URL builders ---
+function previewUrl() {
+  const params = buildParams(true);
+  params._t = Date.now(); // cache-buster
+  return `${BASE}/screensaver.png?${buildQuery(params)}`;
+}
+function finalUrl() {
+  const params = buildParams(false);
+  return `${BASE}/screensaver.png?${buildQuery(params)}`;
+}
+
+// --- render ---
+let refreshTimer = null;
+function scheduleRefresh() {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(updatePreview, 300);
+}
+function updatePreview() {
+  const dev = currentDevice();
+  const r = regionParts();
+  resNote.textContent = `分辨率 ${dev.w} × ${dev.h}`;
+  $("dlNote").textContent = `displayTag = ${displayTagHex()}`;
+  const url = previewUrl();
+  previewImg.src = url;
+  previewMeta.innerHTML =
+    `<span>设备 ${dev.id}</span>` +
+    `<span>${dev.w}×${dev.h}</span>` +
+    `<span>颜色模式 ${nightValue()}</span>` +
+    `<span>${r.provZh} / ${r.cityZh} / ${r.distZh}</span>`;
+  urlBox.textContent = finalUrl();
+  urlFoot.textContent = `请求主机：${BASE}`;
+}
+
+// --- copy ---
+copyBtn.addEventListener("click", async () => {
+  const text = finalUrl();
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // fallback for non-secure contexts
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); } catch {}
+    document.body.removeChild(ta);
+  }
+  copyBtn.textContent = "已复制";
+  copyBtn.classList.add("copied");
+  setTimeout(() => { copyBtn.textContent = "复制"; copyBtn.classList.remove("copied"); }, 1500);
+});
+
+refreshBtn.addEventListener("click", updatePreview);
+
+// --- cascading wiring ---
+provinceSel.addEventListener("change", () => {
+  fillCities(provinceSel.value);
+  fillDistricts(provinceSel.value, citySel.value);
+  scheduleRefresh();
+});
+citySel.addEventListener("change", () => {
+  fillDistricts(provinceSel.value, citySel.value);
+  scheduleRefresh();
+});
+districtSel.addEventListener("change", scheduleRefresh);
+deviceSel.addEventListener("change", scheduleRefresh);
+document.querySelectorAll('input[name="night"]').forEach(r => r.addEventListener("change", scheduleRefresh));
+$("displayTag").addEventListener("change", scheduleRefresh);
+$("displaySuffix").addEventListener("change", scheduleRefresh);
+
+// --- init: load city list, then default to 浙江省 / 杭州市 / 杭州 ---
+function initRegionDefaults() {
+  fillProvinces();
+  const DEF_PROV = "浙江省|Zhejiang", DEF_CITY = "杭州市|Hangzhou", DEF_DIST = "杭州|Hangzhou";
+  provinceSel.value = DEF_PROV;
+  if (!CITIES[DEF_PROV]) { provinceSel.selectedIndex = 0; }
+  fillCities(provinceSel.value);
+  if (!(CITIES[provinceSel.value] || {})[DEF_CITY]) { citySel.selectedIndex = 0; }
+  else citySel.value = DEF_CITY;
+  fillDistricts(provinceSel.value, citySel.value);
+  if (!Array.from(districtSel.options).some(o => o.value === DEF_DIST)) { districtSel.selectedIndex = 0; }
+  else districtSel.value = DEF_DIST;
+  updatePreview();
+}
+
+(async () => {
+  try {
+    await loadCities();
+    initRegionDefaults();
+  } catch (err) {
+    // Disable the region dropdowns + show the error; preview can still work
+    // without a location override (server falls back to its configured city).
+    [provinceSel, citySel, districtSel].forEach(s => s.disabled = true);
+    resNote.textContent = "城市列表加载失败：" + (err && err.message ? err.message : err);
+    updatePreview();
+  }
+})();
+</script>
+</body>
+</html>
