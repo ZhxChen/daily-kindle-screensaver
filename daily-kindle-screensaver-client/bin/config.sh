@@ -59,9 +59,10 @@ MAX_IMAGE_SIZE=5242880
 LOGGING=1
 
 # Where to log to - either /dev/stderr for console output, or an absolute
-# file path (beware that this may grow large over time!)
+# file path. On-device files are auto-trimmed around MAX_LOG_BYTES (see utils.sh).
 LOGFILE=/dev/stderr
 #LOGFILE=/tmp/daily-kindle-screensaver.log
+#MAX_LOG_BYTES=102400
 
 # whether to disable WiFi after the script has finished (if WiFi was off
 # when the script started, it will always turn it off)

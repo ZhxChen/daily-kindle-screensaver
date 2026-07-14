@@ -30,11 +30,11 @@
 | `width` | `1680` | 输出图像宽度 (范围: 400–2500) |
 | `height` | `1264` | 输出图像高度 (范围: 400–2500) |
 | `night` | `on` / `off` / `auto` / `22-06` | 深色/夜间模式控制。`auto` 会根据 API 获取的日出日落时间自动计算；`22-06` 为自定义 22 点到次日 6 点为夜间。 |
-| `locationId` | `101210910` | 和风天气 Location_ID。携带后服务端据其反查地区名并直接请求天气数据，跳过 GeoAPI 查询；优先于 `locationName` 等参数 |
-| `locationName` | `金东` | （可选）重写页眉显示的区县名；未带 `locationId` 时也用于 GeoAPI 查询 |
-| `locationAdm2` | `金华` | （可选）重写页眉显示的地级市名 |
-| `locationAdm1` | `浙江` | （可选）重写页眉显示的省级名 |
-| `displayTag` | `0`–`F` | 页眉地区显示的十六进制位掩码。bit0(`0x1`) 同时显示地级市；bit1(`0x2`) 保留 区/县/市 称谓。默认 `3`（都开启）；如 `1` = 仅地级市且去称谓 → "金东 · 金华"。bit2–3 预留 |
+| `locationId` | `101210910` | 和风天气 Location_ID。服务端据此请求天气，并用 `cities.json` 反查页眉地名。推荐唯一指定城市的方式；未传时使用环境变量默认 `QWEATHER_LOCATION_ID` |
+| `locationName` | `金东` | （可选）仅重写页眉显示的区县名，**不**用于查询天气 |
+| `locationAdm2` | `金华` | （可选）仅重写页眉显示的地级市名 |
+| `locationAdm1` | `浙江` | （可选）仅重写页眉显示的省级名（页眉当前未直接展示，保留兼容） |
+| `displayTag` | `0`–`F` | 十六进制位掩码。bit0(`0x1`) 同时显示地级市；bit1(`0x2`) 保留 区/县/市 称谓；bit2–3(`0x4`/`0x8`) 底部 5 个整点预报的间隔，编码为 `间隔-1`（`0`=1h、`1`=2h、`2`=3h、`3`=4h）。默认 `3`（地区项全开 + 1h 间隔）。例如 `F` = 两显示位全开 + 4h 间隔 |
 | `mock` | `1` / `0` | 启用 Mock 模式，使用内置模拟天气数据，不调用和风天气 API。适用于调试和预览 |
 | `norotate` | `1` / `0` | 跳过 PNG 输出的 270° 旋转。默认旋转以适配 Kindle 横屏显示；设为 `1` 可在浏览器中查看正常方向的图像 |
 
@@ -46,15 +46,18 @@
 
 - `PORT`：服务端监听端口，默认 `3000`
 - `HOST`：服务端绑定主机地址，默认 `0.0.0.0`
-- `TZ`：系统时区设定，默认 `Asia/Shanghai`（确保 Docker 容器内时间与北京时间一致）
-- `QWEATHER_API_KEY`：和风天气 API Key（**必填项，不填将使用 Mock 数据展示**）
+- `TZ`：服务端时区，影响日历日期、「更新」时间与 `auto` 夜间模式。Docker 建议设为目标地区时区（例如 `Asia/Shanghai`）；本地未设置时使用操作系统时区
+- `QWEATHER_API_KEY`：和风天气 API Key。获取真实天气数据时必需；未配置或请求失败时使用模拟数据，页眉会标注「离线模拟」
 - `QWEATHER_API_HOST`：和风天气 API Host 域名（例如个人版/商业版专用域名）
-- `QWEATHER_LOCATION_ID`：和风天气 Location_ID（如 `101210910`），用于直接请求天气数据
-- `QWEATHER_LOCATION_NAME` / `QWEATHER_LOCATION_ADM2` / `QWEATHER_LOCATION_ADM1`：页眉显示的默认地区名称（如 `Jindong`、`Jinhua`、`Zhejiang`）
-- `QWEATHER_RANGE`：搜索范围，默认 `cn`
+- `QWEATHER_LOCATION_ID`：默认和风 Location_ID（如 `101210910`）；URL 未带 `locationId` 时使用此值请求天气
+- `QWEATHER_LOCATION_NAME` / `QWEATHER_LOCATION_ADM2` / `QWEATHER_LOCATION_ADM1`：默认页眉地区名（当 URL 未带 `locationId` 且无法从 `cities.json` 反查时使用）
+- `QWEATHER_RANGE`：搜索范围，默认 `cn`（预留）
 - `QWEATHER_LANG`：返回数据语言，默认 `zh-hans`
 - `QWEATHER_UNITS`：度量单位，默认 `m`（公制）
 - `KINDLE_WIDTH` / `KINDLE_HEIGHT`：默认输出图片尺寸（范围 400–2500）
-- `KINDLE_TIMEZONE`：渲染使用的时区，默认 `Asia/Shanghai`
-- `KINDLE_NIGHT_MODE`：默认的夜间模式设置，可选 `auto`、`on`、`off` 或类似 `22-06` 的时段
-- `CACHE_TTL_SECONDS`：天气数据与图片生成的本地缓存有效期，默认 `60` 秒（1 分钟）
+- `KINDLE_NIGHT_MODE`：默认的夜间模式设置，可选 `auto`（按日出日落完整时间）、`on`、`off` 或类似 `22-06` 的时段
+- `CACHE_TTL_SECONDS`：天气数据与 PNG 的内存缓存有效期，默认 `60` 秒。API 失败产生的离线模拟图**不会**写入缓存，便于尽快恢复
+- `CACHE_MAX_ENTRIES`：天气数据缓存和 PNG 缓存各自允许的最大条目数，默认 `128`，最小值为 `8`
+- `TRUST_PROXY`：是否信任反向代理传入的 `X-Forwarded-*` 请求头，默认 `true`；直连部署可设为 `false`
+
+> **部署提示（个人自托管）**：服务面向内网/本机使用即可。请勿将端口无鉴权地直接暴露到公网；如需外网访问，请使用 VPN 或反向代理访问控制。

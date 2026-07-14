@@ -132,7 +132,8 @@ while [ "$ATTEMPTS" -lt "$MAX_ATTEMPTS" ]; do
 	ATTEMPTS=$((ATTEMPTS + 1))
 	logger "Attempting to download screensaver image (Attempt $ATTEMPTS of $MAX_ATTEMPTS)..."
 
-	if wget -q "$IMAGE_URI" -O "$TMPFILE"; then
+	# -T: network timeout (seconds); -t 1: single wget try (we retry in this loop)
+	if wget -q -T "${NETWORK_TIMEOUT:-30}" -t 1 "$IMAGE_URI" -O "$TMPFILE"; then
 		if validate_download; then
 			mv "$TMPFILE" "$SCREENSAVERFILE"
 			logger "Screen saver image updated"

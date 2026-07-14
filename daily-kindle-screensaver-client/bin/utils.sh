@@ -1,6 +1,33 @@
 ##############################################################################
 # Logs a message to a log file (or to console if argument is /dev/stderr)
 
+# Soft cap for on-device log files (bytes). When exceeded, keep the second half.
+MAX_LOG_BYTES=${MAX_LOG_BYTES:-102400}
+
+# Append a line to a regular file, trimming it if it grows past MAX_LOG_BYTES.
+append_log_line () {
+	_log_file=$1
+	_log_line=$2
+
+	# Skip rotation for devices / special paths
+	case "$_log_file" in
+		/dev/*) echo "$_log_line" >> "$_log_file"; return ;;
+	esac
+
+	if [ -f "$_log_file" ]; then
+		_log_size=$(wc -c < "$_log_file" 2>/dev/null | tr -d ' \t')
+		if [ -n "$_log_size" ] && [ "$_log_size" -gt "$MAX_LOG_BYTES" ] 2>/dev/null; then
+			_keep=$((MAX_LOG_BYTES / 2))
+			if tail -c "$_keep" "$_log_file" > "${_log_file}.trim" 2>/dev/null; then
+				mv "${_log_file}.trim" "$_log_file"
+			else
+				rm -f "${_log_file}.trim" "$_log_file"
+			fi
+		fi
+	fi
+	echo "$_log_line" >> "$_log_file"
+}
+
 logger () {
 	MSG=$1
 
@@ -15,11 +42,11 @@ logger () {
 	fi
 
 	LOG_MSG="$(date): $MSG"
-	echo "$LOG_MSG" >> "$LOGFILE"
+	append_log_line "$LOGFILE" "$LOG_MSG"
 
 	# Also write to /tmp log file if it's not already the primary log file
 	if [ "$LOGFILE" != "/tmp/daily-kindle-screensaver.log" ]; then
-		echo "$LOG_MSG" >> "/tmp/daily-kindle-screensaver.log"
+		append_log_line "/tmp/daily-kindle-screensaver.log" "$LOG_MSG"
 	fi
 }
 

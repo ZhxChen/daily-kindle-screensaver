@@ -36,7 +36,11 @@ export interface QWeatherMoonPhase {
 
 
 function buildWeatherUrl(config: WeatherConfig, path: string, locationId: string, extraParams = ''): string {
-  return `https://${config.apiHost}/v7/${path}?location=${locationId}&lang=${config.lang}&unit=${config.units}${extraParams}`;
+  // locationId is expected to be pre-validated digits; still encode for defense in depth.
+  const loc = encodeURIComponent(locationId);
+  const lang = encodeURIComponent(config.lang);
+  const unit = encodeURIComponent(config.units);
+  return `https://${config.apiHost}/v7/${path}?location=${loc}&lang=${lang}&unit=${unit}${extraParams}`;
 }
 
 async function request<T>(url: string, apiKey: string): Promise<T> {

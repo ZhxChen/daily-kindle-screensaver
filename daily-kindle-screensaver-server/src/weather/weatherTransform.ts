@@ -20,13 +20,13 @@ export async function fetchWeatherData(
   try {
     const cfg = configOverride ?? appConfig.weather;
 
-    // Resolve the Location_ID. If the caller already has one (from the city
-    // list JSON), skip the GeoAPI lookup entirely — saves an API call and a
-    // failure point. Otherwise fall back to the GeoAPI city lookup.
+    // Resolve Location_ID: prefer query/opts locationId (from cities.json);
+    // otherwise use the server default from env. Display names are independent
+    // of the weather API call (header only).
     let locationId: string;
     let locationName: string;
     let locationAdm2: string;
-    let timezoneOffset = 28800; // default +08:00; only the GeoAPI path overrides this
+    const timezoneOffset = 28800; // +08:00 default; QWeather fx times are ISO with offset
 
     if (opts?.locationId) {
       locationId = opts.locationId;
@@ -76,7 +76,9 @@ export async function fetchWeatherData(
       updatedAt: new Date(nowRaw.obsTime),
     };
 
-    const forecast: ForecastItem[] = forecastRaw.slice(0, 5).map((item) => {
+    // Keep the full 24h hourly series — the render layer picks 5 items spaced by
+  // the displayTag-encoded interval (1–4h), so it may index up to 4*4=16.
+  const forecast: ForecastItem[] = forecastRaw.slice(0, 24).map((item) => {
       const code = Number(item.icon);
       return {
         time: new Date(item.fxTime),
@@ -96,6 +98,36 @@ export async function fetchWeatherData(
     console.error('Error fetching QWeather data:', err);
     throw err;
   }
+}
+
+/** Build a 24-hour mock forecast so the preview can fill 5 slots at any
+ *  displayTag-encoded interval (1–4h, max index 16). Simple diurnal curve
+ *  with rotating conditions — values are illustrative, not realistic. */
+function buildMockHourlyForecast(now: Date): ForecastItem[] {
+  const descs = ['晴', '多云', '少云', '阴'];
+  const icons = [100, 101, 102, 104];
+  const hourMs = 3600000;
+  // Snap the start to the next whole hour so every mock slot lands on HH:00,
+  // matching QWeather's 24h hourly forecast whose fxTime is always top-of-hour.
+  // Without this, mock times carry now's minutes (e.g. 14:35, 15:35…) and only
+  // the real-API path renders integer hours.
+  const baseHour = new Date(now);
+  baseHour.setMinutes(0, 0, 0);
+  const start = baseHour.getTime() + hourMs;
+  return Array.from({ length: 24 }, (_, i) => {
+    const t = new Date(start + i * hourMs);
+    const hour = t.getHours();
+    // Diurnal temperature curve: trough ~05:00, peak ~15:00, base 22°C, ±8°C.
+    const temp = Math.round(22 + 8 * Math.sin(((hour - 9) / 24) * Math.PI * 2));
+    const isDay = hour >= 6 && hour < 18;
+    return {
+      time: t,
+      temp,
+      description: descs[i % descs.length],
+      iconCode: icons[i % icons.length],
+      isDay,
+    };
+  });
 }
 
 /** Create a simple placeholder/mock weather for development or fallback. */
@@ -126,13 +158,7 @@ export function getMockWeatherData(): WeatherData {
       timezoneOffset: 28800,
       updatedAt: now,
     },
-    forecast: [
-      { time: new Date(now.getTime() + 3 * 3600000), temp: 28, description: '晴', iconCode: 100, isDay: true },
-      { time: new Date(now.getTime() + 6 * 3600000), temp: 31, description: '多云', iconCode: 101, isDay: true },
-      { time: new Date(now.getTime() + 9 * 3600000), temp: 30, description: '少云', iconCode: 102, isDay: true },
-      { time: new Date(now.getTime() + 12 * 3600000), temp: 27, description: '阵雨', iconCode: 300, isDay: false },
-      { time: new Date(now.getTime() + 24 * 3600000), temp: 28, tempMin: 25, tempMax: 31, description: '阴', iconCode: 104, isDay: false },
-    ],
+    forecast: buildMockHourlyForecast(now),
     forecastType: 'hour',
   };
 }

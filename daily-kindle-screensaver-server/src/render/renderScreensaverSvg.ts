@@ -43,9 +43,12 @@ export function renderScreensaverSvg(
   // displayTag is a hex bitmask (0–F):
   //   bit 0 (0x1): showAdm2  — also display the prefecture-level city (adm2)
   //   bit 1 (0x2): showSuffix — keep the 区/县/市 suffix on the district name
-  //   bits 2–3: reserved for future use
+  //   bits 2–3 (0x4, 0x8): bottom hourly-forecast interval, encoded as
+  //     (interval - 1) → 0..3 meaning 1..4 hours between the 5 slots.
+  //     Default 0x3 → bits 2–3 = 0 → interval 1h (consecutive hours).
   const showAdm2Bit = (displayTag & 0x1) !== 0;
   const showSuffixBit = (displayTag & 0x2) !== 0;
+  const hourInterval = ((displayTag >> 2) & 0x3) + 1;
 
   const rawName = weather.current.locationName || '';
   const adm2Raw = weather.current.locationAdm2 || '';
@@ -65,7 +68,10 @@ export function renderScreensaverSvg(
   const townName = showAdm2 ? `${districtName} · ${adm2Display}` : districtName;
 
   lines.push(`<text x="${sx(56)}" y="${sy(104)}" font-family="sans-serif" font-weight="800" font-size="${f(58)}" fill="${theme.text}">${esc(townName)}</text>`);
-  lines.push(`<text x="${sx(56)}" y="${sy(137)}" font-family="sans-serif" font-weight="600" font-size="${f(21)}" fill="${theme.muted}">更新 ${fmtTime(weather.current.updatedAt)}</text>`);
+  const updateLabel = weather.isFallback
+    ? `更新 ${fmtTime(weather.current.updatedAt)} · 离线模拟`
+    : `更新 ${fmtTime(weather.current.updatedAt)}`;
+  lines.push(`<text x="${sx(56)}" y="${sy(137)}" font-family="sans-serif" font-weight="600" font-size="${f(21)}" fill="${theme.muted}">${esc(updateLabel)}</text>`);
 
   const dateStr = `${String(calendar.year)}年${String(calendar.month)}月${String(calendar.today.getDate())}日 · ${calendar.weekday}`;
   lines.push(`<text x="${sx(1624)}" y="${sy(104)}" font-family="sans-serif" font-weight="800" font-size="${f(34)}" fill="${theme.text}" text-anchor="end">${dateStr}</text>`);
@@ -216,10 +222,10 @@ export function renderScreensaverSvg(
     lines.push(`<line x1="${dx}" y1="${sy(920)}" x2="${dx}" y2="${sy(1216)}" stroke="${theme.hair}" stroke-width="${sx(2)}"/>`);
   }
 
-  // Draw 5 forecast items
+  // Draw 5 forecast items, spaced by the displayTag-encoded hour interval.
   const items = weather.forecast;
   for (let i = 0; i < 5; i++) {
-    const item = items[i];
+    const item = items[i * hourInterval];
     if (!item) continue;
 
     const itemCenterX = 56 + (i + 0.5) * fcColW;

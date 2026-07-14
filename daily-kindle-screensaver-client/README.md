@@ -57,13 +57,16 @@ Open and edit `bin/config.sh` in a plain text editor (ensure it supports **Unix 
 | `SCREENSAVER_FILENAME` | `bg_ss00.png` | The filename for the downloaded screensaver image. Kindle expects `bg_ssXX.png` format. |
 | `DEFAULTINTERVAL` | `300` | Fallback update interval in **minutes** if no schedules fit (default: 5 hours). |
 | `SCHEDULE` | `"00:00-06:00=240 06:00-22:00=120 22:00-24:00=240"` | Hourly schedule for updates. Format: `START-END=INTERVAL` (in minutes). |
-| `NETWORK_TIMEOUT` | `30` | Time in seconds to wait for WiFi to connect on wakeup before aborting the update. |
+| `NETWORK_TIMEOUT` | `30` | WiFi readiness wait and per-download timeout in seconds. If the readiness wait expires, the client still attempts the download. |
 | `MAX_IMAGE_SIZE`| `5242880` (5MB) | Maximum allowed size of the downloaded image to prevent corrupt downloads. |
 | `DISABLE_WIFI` | `0` | Set to `1` to always disable WiFi after updates, even if it was on initially. |
 | `LOGGING` | `1` | Whether to create log output (`1`) or not (`0`). |
 | `LOGFILE` | `/dev/stderr` | Log destination — `/dev/stderr` for console output, or an absolute file path. |
-| `RTC` | `0` | The real-time clock to use (`0`, `1`, or `2`). |
+| `MAX_LOG_BYTES` | `102400` | Soft size limit for on-device log files. When exceeded, the client keeps approximately the newest half. |
+| `RTC` | `0` | Reserved for compatibility. The current scheduler uses `powerd` relative wake-up timers and does not read this value. |
 | `TMPFILE` | `/tmp/tmp.daily-kindle-screensaver.png` | Temporary file path for downloading the screensaver image before verification. |
+
+The schedule uses the Kindle's current device clock (`date`). No client timezone setting is required, but the manually configured device time must be accurate. Dates and times rendered inside the screensaver image are controlled by the server's `TZ` setting.
 
 ---
 

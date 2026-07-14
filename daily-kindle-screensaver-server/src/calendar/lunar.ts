@@ -823,11 +823,72 @@ export function solarToLunar(solar: Date): {
   };
 }
 
-/** Get solar term name if today matches one, otherwise empty string. */
+/** 24 solar term names, index 0 = 小寒 … 23 = 冬至. */
+const SOLAR_TERM_NAMES = [
+  '小寒', '大寒', '立春', '雨水', '惊蛰', '春分',
+  '清明', '谷雨', '立夏', '小满', '芒种', '夏至',
+  '小暑', '大暑', '立秋', '处暑', '白露', '秋分',
+  '寒露', '霜降', '立冬', '小雪', '大雪', '冬至',
+] as const;
+
+/**
+ * Minutes from 1900-01-06 02:05 UTC for each mean solar term within a year.
+ * Classic Chinese calendar approximation (covers ~1900–2100, ±0–1 day rare).
+ */
+const SOLAR_TERM_MINUTES = [
+  0, 21208, 42467, 63836, 85337, 107014, 128867, 150921,
+  173149, 195551, 218072, 240693, 263343, 285989, 308563, 331033,
+  353350, 375494, 397447, 419210, 440795, 462224, 483532, 504758,
+];
+
+/**
+ * Compute local calendar date of the n-th solar term in year `y` (0–23).
+ * Used when the curated SOLAR_TERMS table has no entry for that year.
+ */
+function computeSolarTermDate(y: number, n: number): { year: number; month: number; day: number } {
+  const ms =
+    31556925974.7 * (y - 1900) +
+    SOLAR_TERM_MINUTES[n] * 60_000 +
+    Date.UTC(1900, 0, 6, 2, 5);
+  const d = new Date(ms);
+  return {
+    year: d.getFullYear(),
+    month: d.getMonth() + 1,
+    day: d.getDate(),
+  };
+}
+
+/** Get solar term name if the local calendar day matches one, otherwise empty string. */
 export function getSolarTermName(date: Date): string {
   const y = date.getFullYear();
-  const key = `${date.getMonth() + 1}-${date.getDate()}`;
-  return SOLAR_TERMS[y]?.[key] ?? '';
+  const month = date.getMonth() + 1;
+  const day = date.getDate();
+  const key = `${month}-${day}`;
+
+  // Prefer curated table when present (hand-checked years).
+  const fromTable = SOLAR_TERMS[y]?.[key];
+  if (fromTable) return fromTable;
+
+  // Fallback for years outside the table (and gaps): mean-solar-term approximation.
+  if (y < 1900 || y > 2100) return '';
+
+  for (let n = 0; n < 24; n++) {
+    const t = computeSolarTermDate(y, n);
+    if (t.year === y && t.month === month && t.day === day) {
+      return SOLAR_TERM_NAMES[n];
+    }
+  }
+  // Terms near year boundary may land with year y-1 / y+1 in edge cases; check neighbors.
+  for (const yy of [y - 1, y + 1]) {
+    if (yy < 1900 || yy > 2100) continue;
+    for (let n = 0; n < 24; n++) {
+      const t = computeSolarTermDate(yy, n);
+      if (t.year === y && t.month === month && t.day === day) {
+        return SOLAR_TERM_NAMES[n];
+      }
+    }
+  }
+  return '';
 }
 
 /** Get abbreviated lunar day name (e.g. "初一", "十五"). */

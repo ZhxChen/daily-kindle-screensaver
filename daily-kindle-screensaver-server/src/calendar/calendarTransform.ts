@@ -4,10 +4,10 @@ import { solarToLunar, getShortLunarDay, getSolarTermName } from './lunar.js';
 
 const WEEKDAY_NAMES = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
 
-export function buildCalendarData(now: Date, timezone: string): CalendarData {
-  // We ignore the timezone parameter for local calculation;
-  // on the server we use the system time and render as-is.
-  // The timezone offset is applied server-side by setting TZ env.
+export function buildCalendarData(now: Date, _timezone: string): CalendarData {
+  // Local calendar fields use the Node process/system timezone. Docker users
+  // can select it with the standard TZ environment variable.
+  // The timezone argument is kept for API stability / future explicit conversion.
   const year = now.getFullYear();
   const month = now.getMonth() + 1; // 1-based
   const weekday = WEEKDAY_NAMES[now.getDay()];

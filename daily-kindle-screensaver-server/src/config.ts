@@ -13,12 +13,37 @@ function envNum(key: string, fallback: number): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
+function parseUnits(raw: string): 'm' | 'i' {
+  if (raw === 'm' || raw === 'i') return raw;
+  throw new Error(`[config] Invalid QWEATHER_UNITS="${raw}"; expected "m" or "i"`);
+}
+
+/** Accept off | on | auto | HH-HH (e.g. 22-06). */
+function parseNightMode(raw: string): string {
+  if (raw === 'off' || raw === 'on' || raw === 'auto') return raw;
+  if (/^(?:[01]?\d|2[0-3])-(?:[01]?\d|2[0-3])$/.test(raw)) return raw;
+  throw new Error(
+    `[config] Invalid KINDLE_NIGHT_MODE="${raw}"; expected "off", "on", "auto", or an HH-HH range`,
+  );
+}
+
+function parseLocationId(raw: string, fallback: string): string {
+  if (/^\d{5,12}$/.test(raw)) return raw;
+  if (raw) {
+    console.warn(`[config] Invalid QWEATHER_LOCATION_ID="${raw}", falling back to "${fallback}"`);
+  }
+  return fallback;
+}
+
 export interface AppConfig {
   port: number;
   host: string;
   weather: WeatherConfig;
   render: RenderConfig;
   cacheTtlMs: number;
+  /** Max entries for in-memory weather + PNG caches (each). */
+  cacheMaxEntries: number;
+  trustProxy: boolean;
 }
 
 function loadAppConfig(): AppConfig {
@@ -26,6 +51,7 @@ function loadAppConfig(): AppConfig {
   const kindleHeight = envNum('KINDLE_HEIGHT', 1264);
   const clampedW = Math.max(400, Math.min(2500, kindleWidth));
   const clampedH = Math.max(400, Math.min(2500, kindleHeight));
+  const trustProxyRaw = envStr('TRUST_PROXY', 'true').toLowerCase();
 
   return {
     port: envNum('PORT', 3000),
@@ -33,21 +59,23 @@ function loadAppConfig(): AppConfig {
     weather: {
       apiKey: envStr('QWEATHER_API_KEY', ''),
       apiHost: envStr('QWEATHER_API_HOST', 'devapi.qweather.com'),
-      locationId: envStr('QWEATHER_LOCATION_ID', '101210910'),
+      locationId: parseLocationId(envStr('QWEATHER_LOCATION_ID', '101210910'), '101210910'),
       locationName: envStr('QWEATHER_LOCATION_NAME', 'Jindong'),
       locationAdm2: envStr('QWEATHER_LOCATION_ADM2', 'Jinhua'),
       locationAdm1: envStr('QWEATHER_LOCATION_ADM1', 'Zhejiang'),
       range: envStr('QWEATHER_RANGE', 'cn'),
-      units: (envStr('QWEATHER_UNITS', 'm') as 'm'),
+      units: parseUnits(envStr('QWEATHER_UNITS', 'm')),
       lang: envStr('QWEATHER_LANG', 'zh-hans'),
-    } as WeatherConfig,
+    },
     render: {
       width: clampedW,
       height: clampedH,
-      nightMode: (envStr('KINDLE_NIGHT_MODE', 'auto') as 'auto'),
-      timezone: envStr('KINDLE_TIMEZONE', 'Asia/Shanghai'),
-    } as RenderConfig,
+      nightMode: parseNightMode(envStr('KINDLE_NIGHT_MODE', 'auto')),
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+    },
     cacheTtlMs: envNum('CACHE_TTL_SECONDS', 60) * 1000,
+    cacheMaxEntries: Math.max(8, envNum('CACHE_MAX_ENTRIES', 128)),
+    trustProxy: trustProxyRaw !== '0' && trustProxyRaw !== 'false',
   };
 }
 

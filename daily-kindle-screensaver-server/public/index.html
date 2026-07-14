@@ -189,6 +189,16 @@
     </div>
 
     <div class="field">
+      <label class="lbl" for="fcInterval">整点间隔 <span class="hint">（底部 5 个整点预报之间的时间跨度）</span></label>
+      <select id="fcInterval">
+        <option value="1">1 小时</option>
+        <option value="2">2 小时</option>
+        <option value="3">3 小时</option>
+        <option value="4">4 小时</option>
+      </select>
+    </div>
+
+    <div class="field">
       <label class="check">
         <input type="checkbox" id="displayTag" checked>
         <span>显示 2 级地区名称（同时显示区县与地级市）</span>
@@ -229,7 +239,7 @@
 <script>
 // City data is fetched at runtime from /cities.json (pre-built from the CSV).
 // Structure: { "省ZH|省EN": { "市ZH|市EN": { "区ZH|区EN": "Location_ID" } } }.
-// The Location_ID lets the server skip the GeoAPI lookup entirely.
+// The Location_ID is passed as locationId so the server can fetch weather by ID.
 let CITIES = {};
 
 async function loadCities() {
@@ -320,14 +330,17 @@ function nightValue() {
   const el = document.querySelector('input[name="night"]:checked');
   return el ? el.value : "auto";
 }
-// displayTag is a hex bitmask (0–F) packed from two checkboxes:
+// displayTag is a hex bitmask (0–F) packed from two checkboxes + an interval:
 //   bit 0 (0x1): showAdm2   — 显示 2 级地区名称（地级市）
 //   bit 1 (0x2): showSuffix — 显示 区/县/市 称谓
-//   bits 2–3 reserved for future use → 16 values total.
+//   bits 2–3 (0x4/0x8): 底部整点预报间隔，编码为 (间隔-1) → 0..3 = 1..4h
+//   → 16 values total.
 function displayTagHex() {
   let bits = 0;
   if ($("displayTag").checked) bits |= 0x1;
   if ($("displaySuffix").checked) bits |= 0x2;
+  const interval = Number($("fcInterval").value);
+  bits |= ((interval - 1) & 0x3) << 2;
   return bits.toString(16).toUpperCase(); // "0".."F"
 }
 // Returns the ZH/EN halves of the selected province/city/district plus the
@@ -391,11 +404,18 @@ function updatePreview() {
   $("dlNote").textContent = `displayTag = ${displayTagHex()}`;
   const url = previewUrl();
   previewImg.src = url;
-  previewMeta.innerHTML =
-    `<span>设备 ${dev.id}</span>` +
-    `<span>${dev.w}×${dev.h}</span>` +
-    `<span>颜色模式 ${nightValue()}</span>` +
-    `<span>${r.provZh} / ${r.cityZh} / ${r.distZh}</span>`;
+  // Use textContent (not innerHTML) so city names cannot inject markup.
+  previewMeta.replaceChildren();
+  for (const text of [
+    `设备 ${dev.id}`,
+    `${dev.w}×${dev.h}`,
+    `颜色模式 ${nightValue()}`,
+    `${r.provZh} / ${r.cityZh} / ${r.distZh}`,
+  ]) {
+    const span = document.createElement("span");
+    span.textContent = text;
+    previewMeta.appendChild(span);
+  }
   urlBox.textContent = finalUrl();
   urlFoot.textContent = `请求主机：${BASE}`;
 }
@@ -432,6 +452,7 @@ citySel.addEventListener("change", () => {
 districtSel.addEventListener("change", scheduleRefresh);
 deviceSel.addEventListener("change", scheduleRefresh);
 document.querySelectorAll('input[name="night"]').forEach(r => r.addEventListener("change", scheduleRefresh));
+$("fcInterval").addEventListener("change", scheduleRefresh);
 $("displayTag").addEventListener("change", scheduleRefresh);
 $("displaySuffix").addEventListener("change", scheduleRefresh);
 
