@@ -28,6 +28,7 @@ pnpm-debug.log*
 
 # IDE and Editor configurations
 .vscode/
+.zcode/
 .idea/
 .claude/
 *.suo

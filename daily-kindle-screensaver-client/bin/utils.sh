@@ -60,6 +60,94 @@ currentTime () {
 
 
 ##############################################################################
+# Schedule time helpers
+#
+# All wall-clock schedule times (UPDATE_TIMES entries) are interpreted in
+# the timezone given by SCHEDULE_TZ, a POSIX TZ string
+# (e.g. "CST-8" for UTC+8 - note POSIX TZ signs are inverted: east of
+# Greenwich is negative). If SCHEDULE_TZ is empty, the device's local time
+# (whatever `date` shows) is used.
+
+# Defaults for values normally provided by config.sh, so that older or
+# partial configurations keep working.
+DEFAULTINTERVAL=${DEFAULTINTERVAL:-300}
+MAXWAIT_MINUTES=${MAXWAIT_MINUTES:-480}
+
+# convert a HH:MM string to the minute of day it represents
+time_to_minute () {
+	_h=${1%%:*}
+	_m=${1##*:}
+	# strip leading zeros: shells read 08/09 as (invalid) octal in arithmetic
+	_h=${_h#0}
+	_m=${_m#0}
+	echo $(( 60*_h + _m ))
+}
+
+# check that $1 is a valid fixed update time (HH:MM from 00:00 to 23:59)
+valid_time_entry () {
+	case "$1" in
+		[0-2][0-9]:[0-5][0-9]) ;;
+		*) return 1 ;;
+	esac
+	[ "$(time_to_minute "$1")" -lt 1440 ]
+}
+
+# return the current minute of day in the schedule's timezone
+now_minute () {
+	if [ -n "$SCHEDULE_TZ" ]; then
+		_hm="$(TZ="$SCHEDULE_TZ" date +%H:%M)"
+	else
+		_hm="$(date +%H:%M)"
+	fi
+	time_to_minute "$_hm"
+}
+
+# return the number of minutes until the next UPDATE_TIMES entry. Passed
+# times (including the current minute) trigger tomorrow, so an update that
+# finishes exactly on a configured time never re-triggers immediately. The
+# chosen entry is announced via logger (NEXTFIXED_TIME stays internal: a
+# $(...) call runs this in a subshell where assignments cannot propagate).
+# Invalid entries are ignored and logged; if none is valid, DEFAULTINTERVAL
+# applies. The wait is capped at MAXWAIT_MINUTES so that long gaps between
+# fixed times still get a bounded-staleness refresh and no single rtcWakeup
+# spans too long.
+get_time_to_next_fixed_update () {
+	NOW=$(now_minute)
+	BEST=1441
+	NEXTFIXED_TIME=""
+
+	for t in $UPDATE_TIMES; do
+		if ! valid_time_entry "$t"; then
+			logger "Ignoring invalid fixed update time: $t"
+			continue
+		fi
+		DIFF=$(( $(time_to_minute "$t") - NOW ))
+		if [ "$DIFF" -le 0 ]; then
+			DIFF=$(( DIFF + 1440 ))
+		fi
+		if [ "$DIFF" -lt "$BEST" ]; then
+			BEST=$DIFF
+			NEXTFIXED_TIME=$t
+		fi
+	done
+
+	if [ -z "$NEXTFIXED_TIME" ]; then
+		logger "No valid fixed update time in UPDATE_TIMES, using DEFAULTINTERVAL"
+		BEST=$DEFAULTINTERVAL
+	fi
+
+	if [ "$BEST" -gt "$MAXWAIT_MINUTES" ]; then
+		logger "Capping wait from $BEST to $MAXWAIT_MINUTES minutes (MAXWAIT_MINUTES)"
+		BEST=$MAXWAIT_MINUTES
+	else
+		logger "Next fixed update at $NEXTFIXED_TIME in $BEST minutes"
+	fi
+
+	echo $BEST
+}
+
+
+##############################################################################
 # sets an RTC alarm
 # arguments: $1 - time in seconds from now
 

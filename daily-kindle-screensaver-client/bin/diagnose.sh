@@ -33,6 +33,13 @@ else
 	exit 1
 fi
 
+# 1b. Load utils (for the schedule time helpers)
+if [ -e "utils.sh" ]; then
+	. ./utils.sh
+else
+	log_info "[WARN] utils.sh not found, skipping schedule time checks."
+fi
+
 # 2. Check essential configurations
 log_info "-------------------------------------------------------"
 log_info "Checking Configurations..."
@@ -86,6 +93,33 @@ if [ -d "$SYSTEM_SS_BAK" ]; then
 	log_info "[PASS] System screensaver backup exists: $SYSTEM_SS_BAK"
 else
 	log_info "[INFO] No system screensaver backup found (expected if redirect was never enabled)."
+fi
+
+# 2c. Check scheduling configuration
+log_info "-------------------------------------------------------"
+log_info "Checking Scheduling Configuration..."
+if [ -n "$UPDATE_TIMES" ]; then
+	VALID_TIMES=0
+	for t in $UPDATE_TIMES; do
+		if valid_time_entry "$t"; then
+			VALID_TIMES=$(( VALID_TIMES + 1 ))
+		else
+			log_info "[WARN] Invalid UPDATE_TIMES entry (will be ignored): $t"
+		fi
+	done
+	if [ "$VALID_TIMES" -gt 0 ]; then
+		log_info "[PASS] Fixed-time mode active: $VALID_TIMES valid entr(y/ies) in UPDATE_TIMES."
+	else
+		log_info "[WARN] UPDATE_TIMES is set but has NO valid entry; falling back to DEFAULTINTERVAL ($DEFAULTINTERVAL minutes)."
+	fi
+else
+	log_info "[INFO] UPDATE_TIMES is empty; updates use DEFAULTINTERVAL ($DEFAULTINTERVAL minutes)."
+fi
+log_info "[INFO] Schedule timezone: ${SCHEDULE_TZ:-device local time}"
+log_info "  device local: $(date)"
+log_info "  UTC:          $(date -u)"
+if [ -n "$SCHEDULE_TZ" ]; then
+	log_info "  SCHEDULE_TZ:  $(TZ="$SCHEDULE_TZ" date)"
 fi
 
 # 3. Check LIPC and WiFi control

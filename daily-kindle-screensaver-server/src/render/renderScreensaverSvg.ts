@@ -68,10 +68,7 @@ export function renderScreensaverSvg(
   const townName = showAdm2 ? `${districtName} · ${adm2Display}` : districtName;
 
   lines.push(`<text x="${sx(56)}" y="${sy(104)}" font-family="sans-serif" font-weight="800" font-size="${f(58)}" fill="${theme.text}">${esc(townName)}</text>`);
-  const updateLabel = weather.isFallback
-    ? `更新 ${fmtTime(weather.current.updatedAt)} · 离线模拟`
-    : `更新 ${fmtTime(weather.current.updatedAt)}`;
-  lines.push(`<text x="${sx(56)}" y="${sy(137)}" font-family="sans-serif" font-weight="600" font-size="${f(21)}" fill="${theme.muted}">${esc(updateLabel)}</text>`);
+  lines.push(`<text x="${sx(56)}" y="${sy(137)}" font-family="sans-serif" font-weight="600" font-size="${f(21)}" fill="${theme.muted}">${esc(`更新 ${fmtTime(weather.current.updatedAt)}`)}</text>`);
 
   const dateStr = `${String(calendar.year)}年${String(calendar.month)}月${String(calendar.today.getDate())}日 · ${calendar.weekday}`;
   lines.push(`<text x="${sx(1624)}" y="${sy(104)}" font-family="sans-serif" font-weight="800" font-size="${f(34)}" fill="${theme.text}" text-anchor="end">${dateStr}</text>`);

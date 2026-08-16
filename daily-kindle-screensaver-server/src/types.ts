@@ -52,8 +52,6 @@ export interface WeatherData {
   current: CurrentWeather;
   forecast: ForecastItem[];
   forecastType: 'hour' | 'daily';
-  /** True when API fetch failed and placeholder mock data is shown. */
-  isFallback?: boolean;
 }
 
 export interface CalendarDay {

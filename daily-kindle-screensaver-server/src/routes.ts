@@ -14,6 +14,14 @@ import {
 } from './queryParams.js';
 import sharp from 'sharp';
 
+/** Thrown when the weather API fails after all retries — the image should not be refreshed. */
+class WeatherUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'WeatherUnavailableError';
+  }
+}
+
 const weatherCache = new MemoryCache<ReturnType<typeof getMockWeatherData>>(
   appConfig.cacheTtlMs,
   60_000,
@@ -147,14 +155,33 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       try {
         const { svg, cacheable } = await renderSvg(width, height, params);
         png = await sharp(Buffer.from(svg)).rotate(rotateDeg).grayscale().removeAlpha().toColourspace('b-w').png().toBuffer();
-        // Do not cache fallback (API-failure) frames so the next request can recover promptly.
         if (cacheable) {
           pngCache.set(cacheKey, png);
         }
         reply.header('Content-Type', 'image/png');
         return reply.send(png);
       } catch (err: unknown) {
-        // Fallback: render a minimal error PNG (no internal error details on the image)
+        if (err instanceof WeatherUnavailableError) {
+          // Weather API unavailable — serve the previously cached PNG if available,
+          // otherwise return 503 so the client knows to retry later.
+          const cached = pngCache.get(cacheKey);
+          if (cached) {
+            console.error('Weather unavailable, serving cached PNG:', err.message);
+            reply.header('Content-Type', 'image/png');
+            reply.header('X-Weather-Status', 'stale');
+            return reply.send(cached);
+          }
+          console.error('Weather unavailable, no cached PNG:', err.message);
+          reply.code(503);
+          const fallbackSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+            <rect width="${width}" height="${height}" fill="#fff"/>
+            <text x="${width / 2}" y="${height / 2}" font-family="sans-serif" font-size="32" fill="#111" text-anchor="middle">天气服务暂不可用</text>
+          </svg>`;
+          png = await sharp(Buffer.from(fallbackSvg)).rotate(rotateDeg).grayscale().removeAlpha().toColourspace('b-w').png().toBuffer();
+          reply.header('Content-Type', 'image/png');
+          return reply.send(png);
+        }
+        // Non-weather error: render a minimal error PNG
         app.log.error(err);
         const fallbackSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
         <rect width="${width}" height="${height}" fill="#fff"/>
@@ -225,14 +252,10 @@ async function renderSvg(
         });
         weatherCache.set(weatherCacheKey, weather);
       } catch (err) {
-        // API failure: serve labeled mock, but do NOT cache under the real key
-        // (avoids sticking on fake weather for the full TTL after a blip).
-        console.error('Weather fetch failed, using fallback mock:', err);
-        weather = getMockWeatherData();
-        weather.isFallback = true;
-        if (displayName) weather.current.locationName = displayName;
-        if (displayAdm2) weather.current.locationAdm2 = displayAdm2;
-        cacheable = false;
+        // API failure after all retries — do NOT use mock data.
+        // Signal the caller to serve a cached image or 503.
+        const loc = locationId || reqConfig.locationId;
+        throw new WeatherUnavailableError(`Weather data unavailable for location ${loc}`);
       }
     }
   }

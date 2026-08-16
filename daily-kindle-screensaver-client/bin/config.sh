@@ -2,34 +2,32 @@
 ### DAILY-KINDLE-SCREENSAVER CONFIGURATION SETTINGS
 #############################################################################
 
-# Interval in MINUTES in which to update the screensaver by default. This
-# setting will only be used if no schedule (see below) fits. Note that if the
-# update fails, the script is not updating again until INTERVAL minutes have
-# passed again. So chose a good compromise between updating often (to make
-# sure you always have the latest image) and rarely (to not waste battery).
+# Interval in MINUTES between updates when UPDATE_TIMES (below) contains no
+# valid entry.
 DEFAULTINTERVAL=300
 
-# Schedule for updating the screensaver. Use checkschedule.sh to check whether
-# the format is correctly understood.
-#
-# The format is a space separated list of settings for different times of day:
-#       SCHEDULE="setting1 setting2 setting3 etc"
-# where each setting is of the format
-#       STARTHOUR:STARTMINUTE-ENDHOUR:ENDMINUTE=INTERVAL
-# where
-#       STARTHOUR:STARTMINUTE is the time this setting starts taking effect
-#       ENDHOUR:ENDMINUTE is the time this setting stops being active
-#       INTERVAL is the interval in MINUTES in which to update the screensaver
-#
-# Time values must be in 24 hour format and not wrap over midnight.
-# EXAMPLE: "00:00-06:00=480 06:00-18:00=15 18:00-24:00=30"
-#          -> Between midnight and 6am, update every 4 hours
-#          -> Between 6am and 6pm (18 o'clock), update every 15 minutes
-#          -> Between 6pm and midnight, update every 30 minutes
-#
-# Use the checkschedule.sh script to verify that the setting is correct and
-# which would be the active interval.
-SCHEDULE="00:00-06:00=240 06:00-22:00=120 22:00-24:00=240"
+# Fixed daily update times: a space separated list of HH:MM entries
+# (24 hour format, 00:00 through 23:59):
+#       UPDATE_TIMES="06:00 08:00 10:00"
+# At each of these times the screensaver is updated, once per day. If this
+# contains no valid entry, updates fall back to DEFAULTINTERVAL above.
+# Times are interpreted in the timezone given by SCHEDULE_TZ below. Use
+# checkschedule.sh to check the format and which update would be next.
+UPDATE_TIMES=""
+
+# Timezone in which UPDATE_TIMES is interpreted, as a
+# POSIX TZ string. Note the inverted sign: hours east of Greenwich are
+# negative, so "CST-8" means UTC+8. A string with DST rules also works,
+# e.g. "CST6CDT,M3.2.0/2,M11.1.0/2". Leave empty to use the device's local
+# time (whatever the `date` command shows).
+SCHEDULE_TZ=""
+
+# Maximum minutes to wait between updates in fixed-time mode (UPDATE_TIMES).
+# If two consecutive fixed times are further apart than this, an extra
+# update happens in between: this bounds how stale the screensaver image can
+# get and keeps a single rtcWakeup from spanning many hours. Set to 1440 to
+# disable the cap.
+MAXWAIT_MINUTES=480
 
 # URL of screensaver image. This really must be in the EXACT resolution of
 # your Kindle's screen (e.g. 600x800 or 758x1024) and really must be PNG.

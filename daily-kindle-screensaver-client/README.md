@@ -16,7 +16,8 @@ A dynamic screensaver updater designed for jailbroken Kindle devices. It automat
   * File size bounds (non-empty & size limits).
   * Valid PNG format header and integrity, preventing corrupted lock screens or captive-portal HTML replacements.
 * **Adaptive Network Test**: Automatically extracts the host domain from your image URI and tests network connectivity directly against your server, removing hardcoded fallback domains.
-* **Flexible Schedules**: Define different update intervals for different times of the day (e.g., update every 15 minutes during the day, and every 4 hours at night).
+* **Fixed Schedules**: Update the screensaver at fixed daily times (e.g., 06:00, 08:00 and 10:00), waking the device from suspend when needed.
+* **Timezone-independent Scheduling**: Schedule times can be pinned to a timezone of your choice via `SCHEDULE_TZ`, so updates fire at the intended wall-clock times regardless of what the Kindle's `date` command reports.
 
 ---
 
@@ -55,8 +56,10 @@ Open and edit `bin/config.sh` in a plain text editor (ensure it supports **Unix 
 | `IMAGE_URI` | `""` | **(Required)** The full URL to your dashboard PNG image. The server controls output resolution via `width`/`height` query params (e.g. `http://server:3000/screensaver.png?width=758&height=1024`). |
 | `REDIRECT_SCREENSAVER_DIR` | `/mnt/us/extensions/daily-kindle-screensaver-client/screensavers` | The directory where downloaded screensaver images are stored. |
 | `SCREENSAVER_FILENAME` | `bg_ss00.png` | The filename for the downloaded screensaver image. Kindle expects `bg_ssXX.png` format. |
-| `DEFAULTINTERVAL` | `300` | Fallback update interval in **minutes** if no schedules fit (default: 5 hours). |
-| `SCHEDULE` | `"00:00-06:00=240 06:00-22:00=120 22:00-24:00=240"` | Hourly schedule for updates. Format: `START-END=INTERVAL` (in minutes). |
+| `DEFAULTINTERVAL` | `300` | Fallback update interval in **minutes** when `UPDATE_TIMES` has no valid entry. |
+| `UPDATE_TIMES` | `""` | Fixed daily update times, e.g. `"06:00 08:00 10:00"`. Falls back to `DEFAULTINTERVAL` when it has no valid entry. |
+| `SCHEDULE_TZ` | `""` | Timezone in which `UPDATE_TIMES` and `SCHEDULE` times are interpreted, as a POSIX TZ string (e.g. `CST-8` for UTC+8 — note the inverted sign). Empty = the device's local time (`date`). |
+| `MAXWAIT_MINUTES` | `480` | Maximum minutes between updates in fixed-time mode. Gaps between fixed times longer than this get an extra in-between refresh; set `1440` to disable. |
 | `NETWORK_TIMEOUT` | `30` | WiFi readiness wait and per-download timeout in seconds. If the readiness wait expires, the client still attempts the download. |
 | `MAX_IMAGE_SIZE`| `5242880` (5MB) | Maximum allowed size of the downloaded image to prevent corrupt downloads. |
 | `DISABLE_WIFI` | `0` | Set to `1` to always disable WiFi after updates, even if it was on initially. |
@@ -66,7 +69,25 @@ Open and edit `bin/config.sh` in a plain text editor (ensure it supports **Unix 
 | `RTC` | `0` | Reserved for compatibility. The current scheduler uses `powerd` relative wake-up timers and does not read this value. |
 | `TMPFILE` | `/tmp/tmp.daily-kindle-screensaver.png` | Temporary file path for downloading the screensaver image before verification. |
 
-The schedule uses the Kindle's current device clock (`date`). No client timezone setting is required, but the manually configured device time must be accurate. Dates and times rendered inside the screensaver image are controlled by the server's `TZ` setting.
+### Fixed daily update times
+
+To update at specific times of day, set e.g.:
+
+```sh
+UPDATE_TIMES="06:00 08:00 10:00 14:00 18:00 22:00"
+SCHEDULE_TZ="CST-8"   # interpret these times as UTC+8 (POSIX TZ, sign inverted)
+```
+
+`SCHEDULE_TZ` makes the schedule independent of the Kindle's own timezone
+state: the device clock only needs to tick correctly (it is synced by Amazon
+when online), and the timezone is defined here, in the config. Leave
+`SCHEDULE_TZ` empty to keep using the device's local time as reported by
+`date`. Use `bin/checkschedule.sh` (via SSH) to verify which mode is active
+and when the next update would fire.
+
+### Time sources
+
+Schedule times are interpreted per `SCHEDULE_TZ` as described above. Dates and times rendered *inside* the screensaver image are controlled by the server's `TZ` setting.
 
 ---
 

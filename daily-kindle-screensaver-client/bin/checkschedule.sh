@@ -2,7 +2,7 @@
 #
 ##############################################################################
 #
-# Checks the format of the schedule configuration value
+# Checks the format of the UPDATE_TIMES configuration value
 #
 ##############################################################################
 
@@ -22,45 +22,37 @@ else
 	exit 1
 fi
 
-valid_number () {
-	case "$1" in
-		''|*[!0-9]*) return 1 ;;
-		*) return 0 ;;
-	esac
-}
+# get minute of day in the schedule's timezone
+CURRENTMINUTE=$(now_minute)
 
-# get minute of day
-CURRENTMINUTE=$(( $(date +%-H)*60 + $(date +%-M) ))
+echo "======================================================="
+echo " Fixed-time mode (UPDATE_TIMES)"
+echo " Timezone: ${SCHEDULE_TZ:-device local time}"
+echo " Now: $(( CURRENTMINUTE / 60 )):$(printf '%02d' $(( CURRENTMINUTE % 60 ))) (minute $CURRENTMINUTE)"
+echo "======================================================="
 
-# SCHEDULE="21:00-24:00=30"
-for schedule in $SCHEDULE; do
+VALID_TIMES=0
+for schedule in $UPDATE_TIMES; do
 	echo "-------------------------------------------------------"
 	echo "Parsing \"$schedule\""
-	read STARTHOUR STARTMINUTE ENDHOUR ENDMINUTE INTERVAL << EOF
-		$( echo " $schedule" | sed -e 's/[:,=,\,,-]/ /g' -e 's/\([^0-9]\)0\([[:digit:]]\)/\1\2/g' )
-EOF
-	echo "	Starts at $STARTHOUR hours and $STARTMINUTE minutes"
-	echo "	Ends at $ENDHOUR hours and $ENDMINUTE minutes"
-	echo "	Interval is $INTERVAL minutes"
-
-	if ! valid_number "$STARTHOUR" || ! valid_number "$STARTMINUTE" || ! valid_number "$ENDHOUR" || ! valid_number "$ENDMINUTE" || ! valid_number "$INTERVAL"; then
-		echo "!!!!!!! Schedule entry contains non-numeric values."
-		continue
-	fi
-
-	if [ "$STARTMINUTE" -gt 59 ] || [ "$ENDMINUTE" -gt 59 ] || [ "$STARTHOUR" -gt 24 ] || [ "$ENDHOUR" -gt 24 ] || [ "$INTERVAL" -le 0 ]; then
-		echo "!!!!!!! Schedule entry is outside the supported range."
-		continue
-	fi
-
-	START=$(( 60*STARTHOUR + STARTMINUTE ))
-	END=$(( 60*ENDHOUR + ENDMINUTE ))
-
-	if [ "$END" -lt "$START" ]; then
-		echo "!!!!!!! End time is before start time."
-	fi
-
-	if [ "$CURRENTMINUTE" -ge "$START" ] && [ "$CURRENTMINUTE" -lt "$END" ]; then
-		echo "    --> This is the active setting"
+	if valid_time_entry "$schedule"; then
+		VALID_TIMES=$(( VALID_TIMES + 1 ))
+		DIFF=$(( $(time_to_minute "$schedule") - CURRENTMINUTE ))
+		if [ "$DIFF" -le 0 ]; then
+			DIFF=$(( DIFF + 1440 ))
+			echo "	Valid update time (already passed today, next: tomorrow)"
+		else
+			echo "	Valid update time"
+		fi
+		echo "	Updates in $DIFF minutes"
+	else
+		echo "!!!!!!! Invalid entry (will be ignored)."
 	fi
 done
+
+echo "-------------------------------------------------------"
+if [ "$VALID_TIMES" -eq 0 ]; then
+	echo "!!!!!!! No valid entry in UPDATE_TIMES;"
+	echo "!!!!!!! updates fall back to DEFAULTINTERVAL ($DEFAULTINTERVAL minutes)."
+fi
+echo "Effective wait until next update: $(get_time_to_next_fixed_update) minutes"
