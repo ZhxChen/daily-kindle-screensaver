@@ -85,7 +85,9 @@ docker compose up -d
 2. 在浏览器中打开服务端的配置面板（`http://<your-server-ip>:3000/`），在面板中配置好城市、宽度、高度等参数并生成满意的预览图后，**点击面板上的“复制链接”按钮**，即可获得一键生成的专属壁纸 URL。
 3. 编辑 Kindle 上的 `bin/config.sh`（请确保使用支持 Unix 换行符的编辑器，如 VS Code、Vim 等）：
    - `IMAGE_URI`：直接粘贴刚才从网页端复制的一键生成 URL。
-   - `SCHEDULE`：设置不同的更新时段间隔，例如 `06:00-22:00=120 22:00-06:00=240` 表示白天 2 小时更新一次，夜间 4 小时更新一次。
+   - `UPDATE_TIMES`：设置每天的固定更新时间，例如 `06:00 08:00 10:00 14:00 18:00 22:00`。
+   - `SCHEDULE_TZ`：设置 `UPDATE_TIMES` 使用的时区。该值使用 POSIX TZ 格式，例如 `CST-8` 表示 UTC+8；留空则使用 Kindle 当前设备时间。
+   - `DEFAULTINTERVAL`：当 `UPDATE_TIMES` 为空或没有有效时间时使用的备用更新间隔，单位为分钟。
 4. 打开 Kindle 上的 **KUAL** 面板，进入 `Daily-Kindle-Screensaver`：
    - 点击 **Enable screensaver redirect**：启用锁屏图片路径的软链接替换（安全备份原系统锁屏目录，并重定向至本项目目录）。
    - 点击 **Enable auto-download**：启动系统的定时自动更新后台守护进程。
