@@ -23,6 +23,12 @@ export interface QWeatherHourlyItem {
   text: string;
 }
 
+export interface QWeatherDailyItem {
+  fxDate: string;
+  tempMax: string;
+  tempMin: string;
+}
+
 export interface QWeatherSun {
   sunrise: string;
   sunset: string;
@@ -100,6 +106,13 @@ export async function fetchHourlyForecast(locationId: string, config?: WeatherCo
   const url = buildWeatherUrl(cfg, 'weather/24h', locationId);
   const data = await request<{ hourly: QWeatherHourlyItem[] }>(url, cfg.apiKey);
   return data.hourly;
+}
+
+export async function fetchDailyForecast(locationId: string, config?: WeatherConfig): Promise<QWeatherDailyItem[]> {
+  const cfg = config ?? appConfig.weather;
+  const url = buildWeatherUrl(cfg, 'weather/3d', locationId);
+  const data = await request<{ daily: QWeatherDailyItem[] }>(url, cfg.apiKey);
+  return data.daily ?? [];
 }
 
 export async function fetchSunData(locationId: string, dateStr: string, config?: WeatherConfig): Promise<QWeatherSun> {

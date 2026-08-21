@@ -48,8 +48,15 @@ export interface ForecastItem {
   isDay: boolean;
 }
 
+export interface TodayTemperature {
+  date: string;
+  tempMax: number;
+  tempMin: number;
+}
+
 export interface WeatherData {
   current: CurrentWeather;
+  todayTemperature?: TodayTemperature;
   forecast: ForecastItem[];
   forecastType: 'hour' | 'daily';
 }

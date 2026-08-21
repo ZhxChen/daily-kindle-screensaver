@@ -3,9 +3,11 @@ import { appConfig } from '../config.js';
 import {
   fetchWeatherNow,
   fetchHourlyForecast,
+  fetchDailyForecast,
   fetchSunData,
   fetchMoonData,
 } from './qweatherClient.js';
+import { localDateISO, parseTodayTemperature } from './todayTemperature.js';
 
 function isQWeatherNightIcon(code: number): boolean {
   return (code >= 150 && code <= 199) || (code >= 350 && code <= 399) || (code >= 450 && code <= 499);
@@ -44,12 +46,19 @@ export async function fetchWeatherData(
       String(now.getMonth() + 1).padStart(2, '0') +
       String(now.getDate()).padStart(2, '0');
 
-    // 2. Fetch all weather and astronomy endpoints in parallel
-    const [nowRaw, forecastRaw, sunRaw, moonRaw] = await Promise.all([
+    const dailyPromise = fetchDailyForecast(locationId, cfg).catch((err) => {
+      console.warn('Daily forecast unavailable, skip todayTemperature', err);
+      return null;
+    });
+
+    // Fetch all weather and astronomy endpoints in parallel. Daily forecast is
+    // intentionally isolated so its failure does not break the screensaver.
+    const [nowRaw, forecastRaw, sunRaw, moonRaw, dailyRaw] = await Promise.all([
       fetchWeatherNow(locationId, cfg),
       fetchHourlyForecast(locationId, cfg),
       fetchSunData(locationId, dateStr, cfg),
       fetchMoonData(locationId, dateStr, cfg),
+      dailyPromise,
     ]);
 
     const displayLocation = locationAdm2 && locationAdm2 !== locationName
@@ -91,6 +100,7 @@ export async function fetchWeatherData(
 
     return {
       current: currentWeather,
+      todayTemperature: parseTodayTemperature(dailyRaw ?? undefined),
       forecast,
       forecastType: 'hour',
     };
@@ -157,6 +167,11 @@ export function getMockWeatherData(): WeatherData {
       moonPhaseName: '望月',
       timezoneOffset: 28800,
       updatedAt: now,
+    },
+    todayTemperature: {
+      date: localDateISO(now),
+      tempMax: 31,
+      tempMin: 24,
     },
     forecast: buildMockHourlyForecast(now),
     forecastType: 'hour',

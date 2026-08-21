@@ -103,6 +103,16 @@ export function renderScreensaverSvg(
   // Weather description at X: 56, Y: 468
   lines.push(`<text x="${sx(56)}" y="${sy(468)}" font-family="sans-serif" font-weight="800" font-size="${f(54)}" fill="${theme.text}">${esc(weather.current.description)}</text>`);
 
+  const today = weather.todayTemperature;
+  if (today && Number.isFinite(today.tempMax) && Number.isFinite(today.tempMin)) {
+    const temperatureTriangleStroke = sx(3);
+    lines.push(`<polygon points="${sx(334)},${sy(447)} ${sx(324)},${sy(465)} ${sx(344)},${sy(465)}" fill="none" stroke="${theme.text}" stroke-width="${temperatureTriangleStroke}" stroke-linejoin="round"/>`);
+    lines.push(`<text x="${sx(352)}" y="${sy(468)}" font-family="sans-serif" font-weight="800" font-size="${f(32)}" fill="${theme.text}">${today.tempMax}°C</text>`);
+    lines.push(`<text x="${sx(439)}" y="${sy(468)}" font-family="sans-serif" font-weight="400" font-size="${f(30)}" fill="${theme.dim}">/</text>`);
+    lines.push(`<polygon points="${sx(464)},${sy(450)} ${sx(484)},${sy(450)} ${sx(474)},${sy(469)}" fill="none" stroke="${theme.text}" stroke-width="${temperatureTriangleStroke}" stroke-linejoin="round"/>`);
+    lines.push(`<text x="${sx(492)}" y="${sy(468)}" font-family="sans-serif" font-weight="800" font-size="${f(32)}" fill="${theme.text}">${today.tempMin}°C</text>`);
+  }
+
   // Meta grid: 2 columns starting at X: 56, Y: 541 and 595
   const metaY1 = sy(541);
   const metaY2 = sy(595);
