@@ -46,9 +46,6 @@ SCREENSAVER_FILENAME=bg_ss00.png
 # Full path to the screensaver file (used by update.sh)
 SCREENSAVERFILE=$REDIRECT_SCREENSAVER_DIR/$SCREENSAVER_FILENAME
 
-# Flag file that indicates redirect mode is active (managed by install/restore scripts)
-REDIRECT_FLAG_FILE="$(cd "$(dirname "${0}")" 2>/dev/null && pwd)/redirect.flag"
-
 # Maximum allowed downloaded image size in bytes. This prevents accidentally
 # replacing the screensaver with a huge response or error page.
 MAX_IMAGE_SIZE=5242880

@@ -47,9 +47,34 @@ else
 	logger "Using fixed update times: $UPDATE_TIMES"
 fi
 
+# Upstart's post-stop script only kills this process's own PID; it does not
+# know about (and cannot reach) update.sh, which we used to run in the
+# foreground. If this process is killed mid-update, update.sh (and whatever
+# it spawned, e.g. wget) would be orphaned and keep running/holding WiFi
+# open. Run it in the background instead so we have its PID, and kill it
+# from a signal trap. (Verified on-device: a TERM trap does interrupt a
+# blocked `wait`, and the handler's `kill "$CHILD_PID"` reliably reaps the
+# child before we exit.) The same CHILD_PID convention is reused by
+# wait_for() (utils.sh) for its own lipc-wait-event child, and by update.sh's
+# on_interrupt trap for its wget/ping children - each covers the specific
+# foreground child of the process that owns it.
+CHILD_PID=""
+cleanup_and_exit () {
+	logger "scheduler.sh received termination signal"
+	if [ -n "$CHILD_PID" ] && kill -0 "$CHILD_PID" 2>/dev/null; then
+		logger "Killing in-flight update.sh (pid $CHILD_PID)"
+		kill "$CHILD_PID" 2>/dev/null
+	fi
+	exit 0
+}
+trap cleanup_and_exit INT TERM
+
 # forever and ever, try to update the screensaver
 while [ 1 -eq 1 ]; do
-	sh ./update.sh
+	sh ./update.sh &
+	CHILD_PID=$!
+	wait "$CHILD_PID"
+	CHILD_PID=""
 
 	# wait for the next trigger time
 	wait_for $(( 60 * $(get_time_to_next_fixed_update) ))

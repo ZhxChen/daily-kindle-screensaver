@@ -69,9 +69,36 @@ currentTime () {
 # (whatever `date` shows) is used.
 
 # Defaults for values normally provided by config.sh, so that older or
-# partial configurations keep working.
-DEFAULTINTERVAL=${DEFAULTINTERVAL:-300}
-MAXWAIT_MINUTES=${MAXWAIT_MINUTES:-480}
+# partial configurations keep working. Also reject non-numeric or <= 0
+# values (e.g. a mistyped "MAXWAIT_MINUTES=0"): letting either through would
+# make wait_for() sleep 0 seconds and turn scheduler.sh's main loop into a
+# tight busy-loop that hammers the network/battery.
+positive_int_or_default () {
+	# $1 = configured value (may be empty), $2 = name (for the log message),
+	# $3 = fallback default
+	_val=$1
+	case "$_val" in
+		''|*[!0-9]*)
+			logger "Invalid $2='$_val', using default $3 minutes"
+			echo "$3"
+			return
+			;;
+	esac
+	# Strip leading zeros: besides being the usual "$2 must be > 0" case for
+	# an all-zero value like "000" (which is otherwise all-digits and would
+	# slip past the check above), a leading zero also makes shell arithmetic
+	# treat the number as octal, where "08"/"09" are invalid digits.
+	_stripped=$(printf '%s' "$_val" | sed 's/^0*//')
+	if [ -z "$_stripped" ]; then
+		logger "$2 must be greater than 0, using default $3 minutes"
+		echo "$3"
+		return
+	fi
+	echo "$_stripped"
+}
+
+DEFAULTINTERVAL=$(positive_int_or_default "$DEFAULTINTERVAL" DEFAULTINTERVAL 300)
+MAXWAIT_MINUTES=$(positive_int_or_default "$MAXWAIT_MINUTES" MAXWAIT_MINUTES 480)
 
 # convert a HH:MM string to the minute of day it represents
 time_to_minute () {
@@ -163,8 +190,18 @@ wait_for () {
 
 	# wait for timeout to expire
 	while [ "$REMAININGWAITTIME" -gt 0 ]; do
-		# wait for powerd events with a timeout equal to remaining wait time
-		EVENT=$(lipc-wait-event -s "$REMAININGWAITTIME" com.lab126.powerd readyToSuspend,wakeupFromSuspend,resuming)
+		# Backgrounded (rather than EVENT=$(...), which hides the PID inside an
+		# anonymous subshell) so CHILD_PID is set and the caller's own signal
+		# trap (e.g. scheduler.sh's cleanup_and_exit) can kill this specific
+		# lipc-wait-event if signalled mid-wait, instead of leaving it orphaned
+		# for up to $REMAININGWAITTIME seconds.
+		EVENT_TMPFILE=/tmp/daily-kindle-screensaver.event.tmp
+		lipc-wait-event -s "$REMAININGWAITTIME" com.lab126.powerd readyToSuspend,wakeupFromSuspend,resuming > "$EVENT_TMPFILE" 2>/dev/null &
+		CHILD_PID=$!
+		wait "$CHILD_PID"
+		CHILD_PID=""
+		EVENT=$(cat "$EVENT_TMPFILE" 2>/dev/null)
+		rm -f "$EVENT_TMPFILE"
 		REMAININGWAITTIME=$(( ENDWAIT - $(currentTime) ))
 		logger "Received event: $EVENT"
 

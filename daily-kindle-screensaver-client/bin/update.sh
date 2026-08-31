@@ -23,6 +23,49 @@ else
 	exit 1
 fi
 
+# Prevent two instances (e.g. a manual "Update now" from KUAL and the
+# background scheduler) from racing on the same TMPFILE/SCREENSAVERFILE at
+# the same time. flock is tied to this process's open FD, so a crashed or
+# killed instance releases the lock automatically - no stale-lock cleanup
+# needed.
+LOCKFILE="${TMPFILE:-/tmp/tmp.daily-kindle-screensaver.png}.lock"
+exec 9>"$LOCKFILE"
+if ! flock -n 9; then
+	logger "Another update.sh instance is already running, skipping this run"
+	exit 0
+fi
+
+# Turn WiFi back off exactly once, however this script ends (falls through
+# normally, calls exit, or is killed by scheduler.sh's cleanup trap). Without
+# this, a kill mid-update (e.g. service restart) could leave WiFi on
+# indefinitely, since the old code only disabled it at the very last line.
+WIFI_CLEANUP_DONE=0
+cleanup_wifi () {
+	if [ "$WIFI_CLEANUP_DONE" -eq 1 ]; then
+		return
+	fi
+	WIFI_CLEANUP_DONE=1
+	if [ "x$DISABLE_WIFI" = "x1" ]; then
+		logger "Disabling WiFi"
+		lipc-set-prop com.lab126.cmd wirelessEnable 0 2>/dev/null
+	fi
+}
+trap cleanup_wifi EXIT
+
+# Kill whatever foreground child (wget/ping) is in flight when we are
+# signalled, so it doesn't outlive us as an orphan holding the network open -
+# same reasoning as scheduler.sh's own CHILD_PID handling of this script.
+CHILD_PID=""
+on_interrupt () {
+	logger "update.sh interrupted by signal"
+	if [ -n "$CHILD_PID" ] && kill -0 "$CHILD_PID" 2>/dev/null; then
+		logger "Killing in-flight child process (pid $CHILD_PID)"
+		kill "$CHILD_PID" 2>/dev/null
+	fi
+	exit 1
+}
+trap on_interrupt INT TERM
+
 validate_download () {
 	if [ ! -s "$TMPFILE" ]; then
 		logger "Downloaded file is empty"
@@ -34,8 +77,16 @@ validate_download () {
 		return 1
 	fi
 
+	# When pnginfo is available, it is authoritative: on failure, reject the
+	# file outright instead of falling back to the weaker header-only check
+	# below (a truncated/corrupted file can still have a valid PNG magic
+	# header, so falling back would defeat the point of running pnginfo).
 	if command -v pnginfo >/dev/null 2>&1; then
-		pnginfo "$TMPFILE" >/dev/null 2>&1 && return 0
+		if pnginfo "$TMPFILE" >/dev/null 2>&1; then
+			return 0
+		fi
+		logger "Downloaded file failed pnginfo validation"
+		return 1
 	fi
 
 	if od -An -N8 -tx1 "$TMPFILE" 2>/dev/null | grep -q "89 50 4e 47 0d 0a 1a 0a"; then
@@ -111,7 +162,14 @@ IMAGE_HOST=$(printf '%s' "$IMAGE_URI" | sed -nE 's#^[a-zA-Z][a-zA-Z0-9+.-]*://([
 if [ -n "$IMAGE_HOST" ]; then
 	ENDWAIT=$(( $(currentTime) + NETWORK_TIMEOUT ))
 	while [ "$(currentTime)" -lt "$ENDWAIT" ]; do
-		/bin/ping -c 1 "$IMAGE_HOST" >/dev/null 2>&1 && break
+		# Backgrounded (rather than a plain `cmd && break`) so CHILD_PID is set
+		# and on_interrupt can kill this ping if we are signalled mid-wait.
+		/bin/ping -c 1 "$IMAGE_HOST" >/dev/null 2>&1 &
+		CHILD_PID=$!
+		wait "$CHILD_PID"
+		PING_STATUS=$?
+		CHILD_PID=""
+		[ "$PING_STATUS" -eq 0 ] && break
 		sleep 1
 	done
 	if [ "$(currentTime)" -ge "$ENDWAIT" ]; then
@@ -133,18 +191,32 @@ while [ "$ATTEMPTS" -lt "$MAX_ATTEMPTS" ]; do
 	logger "Attempting to download screensaver image (Attempt $ATTEMPTS of $MAX_ATTEMPTS)..."
 
 	# -T: network timeout (seconds); -t 1: single wget try (we retry in this loop)
-	if wget -q -T "${NETWORK_TIMEOUT:-30}" -t 1 "$IMAGE_URI" -O "$TMPFILE"; then
+	# Backgrounded so CHILD_PID is set and on_interrupt can kill wget if we are
+	# signalled mid-download, instead of leaving it orphaned.
+	wget -q -T "${NETWORK_TIMEOUT:-30}" -t 1 "$IMAGE_URI" -O "$TMPFILE" &
+	CHILD_PID=$!
+	wait "$CHILD_PID"
+	WGET_STATUS=$?
+	CHILD_PID=""
+	if [ "$WGET_STATUS" -eq 0 ]; then
 		if validate_download; then
-			mv "$TMPFILE" "$SCREENSAVERFILE"
-			logger "Screen saver image updated"
+			if mv "$TMPFILE" "$SCREENSAVERFILE"; then
+				logger "Screen saver image updated"
 
-			# refresh screen (only when the device is not active)
-			if ! lipc-get-prop com.lab126.powerd status 2>/dev/null | grep -i -q "active"; then
-				logger "Updating image on screen"
-				eips -f -g "$SCREENSAVERFILE" >> /tmp/daily-kindle-screensaver.log 2>&1
+				# refresh screen (only when the device is not active)
+				if ! lipc-get-prop com.lab126.powerd status 2>/dev/null | grep -i -q "active"; then
+					logger "Updating image on screen"
+					EIPS_OUTPUT=$(eips -f -g "$SCREENSAVERFILE" 2>&1)
+					if [ "x1" = "x$LOGGING" ] && [ -n "$EIPS_OUTPUT" ]; then
+						append_log_line "/tmp/daily-kindle-screensaver.log" "$EIPS_OUTPUT"
+					fi
+				fi
+				SUCCESS=1
+				break
+			else
+				logger "Failed to move downloaded image into place (Attempt $ATTEMPTS): mv $TMPFILE -> $SCREENSAVERFILE"
+				rm -f "$TMPFILE"
 			fi
-			SUCCESS=1
-			break
 		else
 			logger "Downloaded screensaver validation failed (Attempt $ATTEMPTS)"
 			rm -f "$TMPFILE"
@@ -162,13 +234,7 @@ done
 
 if [ "$SUCCESS" -eq 0 ]; then
 	logger "Failed to update screensaver after $MAX_ATTEMPTS attempts"
-	if [ "x$DONOTRETRY" = "x1" ]; then
-		touch "$SCREENSAVERFILE"
-	fi
 fi
 
-# disable wireless if necessary
-if [ "x$DISABLE_WIFI" = "x1" ]; then
-	logger "Disabling WiFi"
-	lipc-set-prop com.lab126.cmd wirelessEnable 0
-fi
+# WiFi is turned back off (if needed) by the cleanup_wifi trap set up above,
+# so it also runs when this script is killed mid-update.

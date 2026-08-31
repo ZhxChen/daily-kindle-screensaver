@@ -26,16 +26,21 @@ log_info "======================================================="
 if [ -e "config.sh" ]; then
 	log_info "Loading config.sh..."
 	# Redirect stderr of sourcing to our log file to capture syntax or line-ending errors
-	. ./config.sh 2>> "$DIAG_LOGFILE"
-	log_info "[PASS] Loaded config.sh successfully."
+	if . ./config.sh 2>> "$DIAG_LOGFILE"; then
+		log_info "[PASS] Loaded config.sh successfully."
+	else
+		log_info "[FAIL] config.sh was sourced but returned a non-zero status - check $DIAG_LOGFILE for syntax/line-ending errors."
+	fi
 else
 	log_info "[FAIL] config.sh not found!"
 	exit 1
 fi
 
 # 1b. Load utils (for the schedule time helpers)
+UTILS_LOADED=0
 if [ -e "utils.sh" ]; then
 	. ./utils.sh
+	UTILS_LOADED=1
 else
 	log_info "[WARN] utils.sh not found, skipping schedule time checks."
 fi
@@ -98,7 +103,9 @@ fi
 # 2c. Check scheduling configuration
 log_info "-------------------------------------------------------"
 log_info "Checking Scheduling Configuration..."
-if [ -n "$UPDATE_TIMES" ]; then
+if [ "$UTILS_LOADED" -ne 1 ]; then
+	log_info "[WARN] utils.sh not loaded; skipping UPDATE_TIMES validation (valid_time_entry is unavailable)."
+elif [ -n "$UPDATE_TIMES" ]; then
 	VALID_TIMES=0
 	for t in $UPDATE_TIMES; do
 		if valid_time_entry "$t"; then
@@ -120,6 +127,28 @@ log_info "  device local: $(date)"
 log_info "  UTC:          $(date -u)"
 if [ -n "$SCHEDULE_TZ" ]; then
 	log_info "  SCHEDULE_TZ:  $(TZ="$SCHEDULE_TZ" date)"
+fi
+
+# 2d. Check required external tools
+log_info "-------------------------------------------------------"
+log_info "Checking required external tools..."
+if command -v flock >/dev/null 2>&1; then
+	log_info "[PASS] 'flock' is available (update.sh uses it to prevent overlapping runs)."
+else
+	log_info "[FAIL] 'flock' NOT found! update.sh's instance lock will treat every run as"
+	log_info "[FAIL] 'another instance already running' and skip it - screensaver updates"
+	log_info "[FAIL] will silently stop working. This needs a non-flock locking fallback."
+fi
+if command -v wget >/dev/null 2>&1; then
+	log_info "[PASS] 'wget' is available."
+else
+	log_info "[FAIL] 'wget' NOT found! Downloads will always fail."
+fi
+if command -v pnginfo >/dev/null 2>&1; then
+	log_info "[INFO] 'pnginfo' is available; used as the primary PNG validator."
+else
+	log_info "[INFO] 'pnginfo' not found; falling back to the PNG magic-byte header"
+	log_info "[INFO] check in validate_download() (this is normal on stock firmware)."
 fi
 
 # 3. Check LIPC and WiFi control
@@ -146,6 +175,12 @@ fi
 # 4. Check RTC (Real-Time Clock) Wakeup Capability
 log_info "-------------------------------------------------------"
 log_info "Checking RTC Wakeup (Selected RTC: $RTC)..."
+log_info "[INFO] This section tests the raw /sys/class/rtc/*/wakealarm interface only."
+log_info "[INFO] The scheduler itself does NOT use this path - it wakes the device via"
+log_info "[INFO] 'lipc-set-prop -i com.lab126.powerd rtcWakeup <seconds>' (see utils.sh"
+log_info "[INFO] set_rtc_wakeup()), which powerd translates to the RTC internally. A PASS"
+log_info "[INFO] below only confirms the sysfs RTC device is usable; it does not by"
+log_info "[INFO] itself prove the scheduler's wake-from-suspend path works."
 
 RTC_PATH="/sys/class/rtc/rtc$RTC"
 if [ -d "$RTC_PATH" ]; then

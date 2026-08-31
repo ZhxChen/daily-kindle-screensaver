@@ -58,7 +58,7 @@ Open and edit `bin/config.sh` in a plain text editor (ensure it supports **Unix 
 | `SCREENSAVER_FILENAME` | `bg_ss00.png` | The filename for the downloaded screensaver image. Kindle expects `bg_ssXX.png` format. |
 | `DEFAULTINTERVAL` | `300` | Fallback update interval in **minutes** when `UPDATE_TIMES` has no valid entry. |
 | `UPDATE_TIMES` | `""` | Fixed daily update times, e.g. `"06:00 08:00 10:00"`. Falls back to `DEFAULTINTERVAL` when it has no valid entry. |
-| `SCHEDULE_TZ` | `""` | Timezone in which `UPDATE_TIMES` and `SCHEDULE` times are interpreted, as a POSIX TZ string (e.g. `CST-8` for UTC+8 — note the inverted sign). Empty = the device's local time (`date`). |
+| `SCHEDULE_TZ` | `""` | Timezone in which `UPDATE_TIMES` is interpreted, as a POSIX TZ string (e.g. `CST-8` for UTC+8 — note the inverted sign). Empty = the device's local time (`date`). |
 | `MAXWAIT_MINUTES` | `480` | Maximum minutes between updates in fixed-time mode. Gaps between fixed times longer than this get an extra in-between refresh; set `1440` to disable. |
 | `NETWORK_TIMEOUT` | `30` | WiFi readiness wait and per-download timeout in seconds. If the readiness wait expires, the client still attempts the download. |
 | `MAX_IMAGE_SIZE`| `5242880` (5MB) | Maximum allowed size of the downloaded image to prevent corrupt downloads. |
