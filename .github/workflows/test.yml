@@ -1,0 +1,31 @@
+name: Regression tests
+
+on:
+  workflow_call:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check Kindle scripts and exercise simulated device
+        run: |
+          for script in daily-kindle-screensaver-client/bin/*.sh; do sh -n "$script"; done
+          python3 -B tests/test_client.py -v
+      - name: Check generated cities, build and test server
+        working-directory: daily-kindle-screensaver-server
+        run: |
+          npm ci
+          node scripts/build-cities-json.cjs
+          git diff --exit-code -- public/cities.json
+          npm run build
+          npm test

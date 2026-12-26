@@ -1,3 +1,4 @@
+import { locationIdPattern } from './queryParams.js';
 import dotenv from 'dotenv';
 import type { WeatherConfig, RenderConfig } from './types.js';
 dotenv.config();
@@ -28,7 +29,7 @@ function parseNightMode(raw: string): string {
 }
 
 function parseLocationId(raw: string, fallback: string): string {
-  if (/^\d{5,12}$/.test(raw)) return raw;
+  if (locationIdPattern.test(raw)) return raw;
   if (raw) {
     console.warn(`[config] Invalid QWEATHER_LOCATION_ID="${raw}", falling back to "${fallback}"`);
   }
@@ -41,6 +42,7 @@ export interface AppConfig {
   weather: WeatherConfig;
   render: RenderConfig;
   cacheTtlMs: number;
+  stalePngMs: number;
   /** Max entries for in-memory weather + PNG caches (each). */
   cacheMaxEntries: number;
   trustProxy: boolean;
@@ -73,7 +75,8 @@ function loadAppConfig(): AppConfig {
       nightMode: parseNightMode(envStr('KINDLE_NIGHT_MODE', 'auto')),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
     },
-    cacheTtlMs: envNum('CACHE_TTL_SECONDS', 60) * 1000,
+    cacheTtlMs: Math.max(0, envNum('CACHE_TTL_SECONDS', 60)) * 1000,
+    stalePngMs: Math.max(0, envNum('PNG_STALE_SECONDS', 3600)) * 1000,
     cacheMaxEntries: Math.max(8, envNum('CACHE_MAX_ENTRIES', 128)),
     trustProxy: trustProxyRaw !== '0' && trustProxyRaw !== 'false',
   };

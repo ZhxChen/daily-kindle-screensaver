@@ -14,7 +14,7 @@ A dynamic screensaver updater designed for jailbroken Kindle devices. It automat
 * **Screensaver Redirect**: Replaces the system screensaver directory with a symlink to a custom directory, eliminating the need for the LinkSS plugin.
 * **Robust Verification**: Before overwriting the active screensaver, the download is checked for:
   * File size bounds (non-empty & size limits).
-  * Valid PNG format header and integrity, preventing corrupted lock screens or captive-portal HTML replacements.
+  * PNG signature, chunk boundaries, presence of image data and complete IEND trailer, plus `pnginfo` validation when available. The client stages the image beside the target and renames it only after validation.
 * **Adaptive Network Test**: Automatically extracts the host domain from your image URI and tests network connectivity directly against your server, removing hardcoded fallback domains.
 * **Fixed Schedules**: Update the screensaver at fixed daily times (e.g., 06:00, 08:00 and 10:00), waking the device from suspend when needed.
 * **Timezone-independent Scheduling**: Schedule times can be pinned to a timezone of your choice via `SCHEDULE_TZ`, so updates fire at the intended wall-clock times regardless of what the Kindle's `date` command reports.
@@ -26,6 +26,7 @@ A dynamic screensaver updater designed for jailbroken Kindle devices. It automat
 Before installing, ensure your Kindle meets the following requirements:
 1. **Jailbroken Kindle** with firmware 5.x or newer.
 2. **KUAL (Kindle Unified Application Launcher)** v2 or later installed.
+3. Shell tools including `wget`, `mktemp`, `od` and `awk`. Without `flock`, an atomic directory lock prevents overlapping runs. With the default lock path, a reboot clears a leftover lock after a forced shutdown.
 
 ---
 
@@ -67,7 +68,7 @@ Open and edit `bin/config.sh` in a plain text editor (ensure it supports **Unix 
 | `LOGFILE` | `/dev/stderr` | Log destination — `/dev/stderr` for console output, or an absolute file path. |
 | `MAX_LOG_BYTES` | `102400` | Soft size limit for on-device log files. When exceeded, the client keeps approximately the newest half. |
 | `RTC` | `0` | Reserved for compatibility. The current scheduler uses `powerd` relative wake-up timers and does not read this value. |
-| `TMPFILE` | `/tmp/tmp.daily-kindle-screensaver.png` | Temporary file path for downloading the screensaver image before verification. |
+| `TMPFILE` | `/tmp/tmp.daily-kindle-screensaver.png` | Legacy base path for the update lock. Downloads use unique temporary files inside the screensaver directory. |
 
 ### Fixed daily update times
 
@@ -114,8 +115,9 @@ To test whether the script runs correctly on your device, SSH into the Kindle an
 
 1. Open KUAL on your Kindle and select **Disable auto-download** to stop the daemon safely.
 2. Select **Disable redirect** to restore the original system screensaver.
-3. Delete the `daily-kindle-screensaver-client` folder from `/mnt/us/extensions/`.
-4. (Optional) The temporary download file at `/tmp/tmp.daily-kindle-screensaver.png` will be automatically cleaned up on reboot.
+3. After confirming the original screensavers are restored, delete the `daily-kindle-screensaver-client` folder from `/mnt/us/extensions/`.
+
+If restoration reports a missing backup or a conflicting directory, leave the extension in place until the original screensaver directory has been recovered.
 
 ---
 

@@ -866,10 +866,9 @@ export function getSolarTermName(date: Date): string {
   const key = `${month}-${day}`;
 
   // Prefer curated table when present (hand-checked years).
-  const fromTable = SOLAR_TERMS[y]?.[key];
-  if (fromTable) return fromTable;
+  if (SOLAR_TERMS[y]) return SOLAR_TERMS[y][key] ?? '';
 
-  // Fallback for years outside the table (and gaps): mean-solar-term approximation.
+  // Only approximate years missing from the table, never individual dates.
   if (y < 1900 || y > 2100) return '';
 
   for (let n = 0; n < 24; n++) {

@@ -13,11 +13,12 @@ export class MemoryCache<T> {
     cleanupIntervalMs: number = 60_000,
     /** Soft cap on entries; oldest (least-recently used) are dropped first. */
     private maxEntries: number = 128,
+    private staleMs: number = 0,
   ) {
     this.cleanupTimer = setInterval(() => {
       const now = Date.now();
       for (const [key, entry] of this.store.entries()) {
-        if (now > entry.expiresAt) {
+        if (now >= entry.expiresAt + this.staleMs) {
           this.store.delete(key);
         }
       }
@@ -28,13 +29,15 @@ export class MemoryCache<T> {
     }
   }
 
-  get(key: string): T | undefined {
+  get(key: string, allowStale = false): T | undefined {
     const entry = this.store.get(key);
     if (!entry) return undefined;
-    if (Date.now() > entry.expiresAt) {
+    const now = Date.now();
+    if (now >= entry.expiresAt + this.staleMs) {
       this.store.delete(key);
       return undefined;
     }
+    if (!allowStale && now >= entry.expiresAt) return undefined;
     // Promote to most-recently used
     this.store.delete(key);
     this.store.set(key, entry);

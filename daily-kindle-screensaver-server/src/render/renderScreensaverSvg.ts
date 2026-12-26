@@ -94,10 +94,10 @@ export function renderScreensaverSvg(
   lines.push(`<g transform="translate(${curIconX}, ${curIconY})" color="${theme.text}">${weatherIconSvg}</g>`);
 
   // Temperature number (172px) at X: 284, Y: 347
-  // Unit °C (54px) using tspan with dx=6, dy=-80
+  // Temperature unit (54px) using tspan with dx=6, dy=-80
   lines.push(`<text x="${sx(284)}" y="${sy(347)}" font-family="sans-serif" fill="${theme.text}">` +
     `<tspan font-weight="900" font-size="${f(172)}">${weather.current.temp}</tspan>` +
-    `<tspan font-weight="800" font-size="${f(54)}" dx="${sx(6)}" dy="-${sy(80)}">°C</tspan>` +
+    `<tspan font-weight="800" font-size="${f(54)}" dx="${sx(6)}" dy="-${sy(80)}">${weather.temperatureUnit}</tspan>` +
     `</text>`);
 
   // Weather description at X: 56, Y: 468
@@ -107,10 +107,10 @@ export function renderScreensaverSvg(
   if (today && Number.isFinite(today.tempMax) && Number.isFinite(today.tempMin)) {
     const temperatureTriangleStroke = sx(3);
     lines.push(`<polygon points="${sx(334)},${sy(447)} ${sx(324)},${sy(465)} ${sx(344)},${sy(465)}" fill="none" stroke="${theme.text}" stroke-width="${temperatureTriangleStroke}" stroke-linejoin="round"/>`);
-    lines.push(`<text x="${sx(352)}" y="${sy(468)}" font-family="sans-serif" font-weight="800" font-size="${f(32)}" fill="${theme.text}">${today.tempMax}°C</text>`);
+    lines.push(`<text x="${sx(352)}" y="${sy(468)}" font-family="sans-serif" font-weight="800" font-size="${f(32)}" fill="${theme.text}">${today.tempMax}${weather.temperatureUnit}</text>`);
     lines.push(`<text x="${sx(439)}" y="${sy(468)}" font-family="sans-serif" font-weight="400" font-size="${f(30)}" fill="${theme.dim}">/</text>`);
     lines.push(`<polygon points="${sx(464)},${sy(450)} ${sx(484)},${sy(450)} ${sx(474)},${sy(469)}" fill="none" stroke="${theme.text}" stroke-width="${temperatureTriangleStroke}" stroke-linejoin="round"/>`);
-    lines.push(`<text x="${sx(492)}" y="${sy(468)}" font-family="sans-serif" font-weight="800" font-size="${f(32)}" fill="${theme.text}">${today.tempMin}°C</text>`);
+    lines.push(`<text x="${sx(492)}" y="${sy(468)}" font-family="sans-serif" font-weight="800" font-size="${f(32)}" fill="${theme.text}">${today.tempMin}${weather.temperatureUnit}</text>`);
   }
 
   // Meta grid: 2 columns starting at X: 56, Y: 541 and 595
@@ -121,7 +121,7 @@ export function renderScreensaverSvg(
   const mFont = f(32);
 
   // Col 1, Row 1: feelsLike
-  lines.push(`<text x="${metaX1}" y="${metaY1}" font-family="sans-serif" font-weight="700" font-size="${mFont}" fill="${theme.muted}">体感 <tspan font-weight="800" fill="${theme.text}">${weather.current.feelsLike}°C</tspan></text>`);
+  lines.push(`<text x="${metaX1}" y="${metaY1}" font-family="sans-serif" font-weight="700" font-size="${mFont}" fill="${theme.muted}">体感 <tspan font-weight="800" fill="${theme.text}">${weather.current.feelsLike}${weather.temperatureUnit}</tspan></text>`);
   // Col 2, Row 1: humidity
   lines.push(`<text x="${metaX2}" y="${metaY1}" font-family="sans-serif" font-weight="700" font-size="${mFont}" fill="${theme.muted}">湿度 <tspan font-weight="800" fill="${theme.text}">${weather.current.humidity}%</tspan></text>`);
   // Col 1, Row 2: wind

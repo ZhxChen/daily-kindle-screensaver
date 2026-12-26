@@ -20,8 +20,14 @@ env:
   REGISTRY: ghcr.io
 
 jobs:
+  regression:
+    uses: ./.github/workflows/test.yml
+    permissions:
+      contents: read
+
   # ── Stage 1: build each platform on a native runner ─────────────────────────
   build:
+    needs: regression
     name: Build (${{ matrix.suffix }})
     runs-on: ${{ matrix.runner }}
     permissions:

@@ -59,7 +59,12 @@ for (const line of lines) {
   // Append the admin-level suffix (区/县/市) to the ZH name when missing.
   const suf = suffixFor((cols[13] || '').trim());
   let locZh = cols[2];
-  if (suf && !locZh.endsWith(suf)) locZh += suf;
+  // Preserve complete names. Some stems still need a suffix (红旗区, 社旗县, 辉县市).
+  const isBanner = adm1Zh === '内蒙古自治区' && locZh.endsWith('旗');
+  const isCity = locZh.endsWith('市') && !['西市', '新市', '沙市'].includes(locZh);
+  if (suf && !isBanner && !isCity && !locZh.endsWith('区') && !locZh.endsWith(suf)) {
+    locZh += suf;
+  }
   if (!id || !locZh || !locEn || !adm1Zh || !adm1En || !adm2Zh || !adm2En) continue;
   if ([locZh, locEn, adm1Zh, adm1En, adm2Zh, adm2En].some(s => s.includes('|'))) continue;
   const pKey = `${adm1Zh}|${adm1En}`;

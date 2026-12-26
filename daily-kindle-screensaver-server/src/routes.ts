@@ -12,6 +12,7 @@ import {
   type ScreensaverQuery,
   type ScreensaverQueryInput,
 } from './queryParams.js';
+import type { WeatherData } from './types.js';
 import sharp from 'sharp';
 
 /** Thrown when the weather API fails after all retries — the image should not be refreshed. */
@@ -22,7 +23,8 @@ class WeatherUnavailableError extends Error {
   }
 }
 
-const weatherCache = new MemoryCache<ReturnType<typeof getMockWeatherData>>(
+const pendingWeather = new Map<string, Promise<WeatherData>>();
+const weatherCache = new MemoryCache<WeatherData>(
   appConfig.cacheTtlMs,
   60_000,
   appConfig.cacheMaxEntries,
@@ -31,6 +33,7 @@ const pngCache = new MemoryCache<Buffer>(
   appConfig.cacheTtlMs,
   60_000,
   appConfig.cacheMaxEntries,
+  appConfig.stalePngMs,
 );
 
 // Static asset roots. public/ ships the config UI; the city list CSV lives at
@@ -119,7 +122,13 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       reply.header('Expires', '0');
       const params = parseScreensaverQuery(req.query);
       const { width, height } = resolveQueryDimensions(params.width, params.height);
-      const { svg } = await renderSvg(width, height, params);
+      let svg: string;
+      try {
+        svg = await renderSvg(width, height, params);
+      } catch (err) {
+        if (err instanceof WeatherUnavailableError) return reply.code(503).send(err.message);
+        throw err;
+      }
       reply.header('Content-Type', 'image/svg+xml; charset=utf-8');
       return reply.send(svg);
     },
@@ -140,10 +149,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       // shows the upright landscape render. The Kindle URL omits this param.
       const noRotate = params.norotate;
 
-      // Build a cache key incorporating location details, display tag, mock and rotation flags
-      const locKey = `${params.locationId || ''}:${params.locationName || ''}:${params.locationAdm2 || ''}:${params.locationAdm1 || ''}:${params.displayTag || ''}`;
-      const mockFlag = params.mock ? '1' : '0';
-      const cacheKey = `${width}x${height}:${params.night ?? 'default'}:${locKey}:mock=${mockFlag}:norotate=${noRotate ? '1' : '0'}`;
+      const cacheKey = JSON.stringify({ ...params, width, height });
 
       let png = pngCache.get(cacheKey);
       if (png) {
@@ -153,112 +159,68 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
 
       const rotateDeg = noRotate ? 0 : 270;
       try {
-        const { svg, cacheable } = await renderSvg(width, height, params);
+        const svg = await renderSvg(width, height, params);
         png = await sharp(Buffer.from(svg)).rotate(rotateDeg).grayscale().removeAlpha().toColourspace('b-w').png().toBuffer();
-        if (cacheable) {
-          pngCache.set(cacheKey, png);
-        }
+        pngCache.set(cacheKey, png);
         reply.header('Content-Type', 'image/png');
         return reply.send(png);
       } catch (err: unknown) {
         if (err instanceof WeatherUnavailableError) {
           // Weather API unavailable — serve the previously cached PNG if available,
           // otherwise return 503 so the client knows to retry later.
-          const cached = pngCache.get(cacheKey);
+          const cached = pngCache.get(cacheKey, true);
           if (cached) {
             console.error('Weather unavailable, serving cached PNG:', err.message);
             reply.header('Content-Type', 'image/png');
             reply.header('X-Weather-Status', 'stale');
             return reply.send(cached);
           }
-          console.error('Weather unavailable, no cached PNG:', err.message);
-          reply.code(503);
-          const fallbackSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
-            <rect width="${width}" height="${height}" fill="#fff"/>
-            <text x="${width / 2}" y="${height / 2}" font-family="sans-serif" font-size="32" fill="#111" text-anchor="middle">天气服务暂不可用</text>
-          </svg>`;
-          png = await sharp(Buffer.from(fallbackSvg)).rotate(rotateDeg).grayscale().removeAlpha().toColourspace('b-w').png().toBuffer();
-          reply.header('Content-Type', 'image/png');
-          return reply.send(png);
+          return reply.code(503).send(err.message);
         }
-        // Non-weather error: render a minimal error PNG
         app.log.error(err);
-        const fallbackSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
-        <rect width="${width}" height="${height}" fill="#fff"/>
-        <text x="${width / 2}" y="${height / 2}" font-family="sans-serif" font-size="32" fill="#111" text-anchor="middle">Service temporarily unavailable</text>
-      </svg>`;
-        png = await sharp(Buffer.from(fallbackSvg)).rotate(rotateDeg).grayscale().removeAlpha().toColourspace('b-w').png().toBuffer();
-        reply.header('Content-Type', 'image/png');
-        return reply.send(png);
+        return reply.code(500).send('Screensaver rendering failed');
       }
     },
   );
 }
 
-/** Render result: SVG string + whether PNG/weather side-effects may be cached. */
+// Share only upstream results. Each render applies its own display labels.
+async function getWeather(locationId: string): Promise<WeatherData> {
+  if (!appConfig.weather.apiKey) throw new WeatherUnavailableError('Weather API key missing');
+  const cached = weatherCache.get(locationId);
+  if (cached) return cached;
+
+  const pending = pendingWeather.get(locationId);
+  if (pending) return pending;
+  const request = fetchWeatherData({ ...appConfig.weather, locationId })
+    .then(weather => {
+      weatherCache.set(locationId, weather);
+      return weather;
+    })
+    .catch(() => {
+      throw new WeatherUnavailableError('Weather data unavailable for location ' + locationId);
+    })
+    .finally(() => pendingWeather.delete(locationId));
+  pendingWeather.set(locationId, request);
+  return request;
+}
+
 async function renderSvg(
   width: number,
   height: number,
   params: ScreensaverQuery,
-): Promise<{ svg: string; cacheable: boolean }> {
-  const mockMode = params.mock;
-
-  // Resolve the display name + adm2. Prefer explicit query params (backward
-  // compat); otherwise reverse-lookup from locationId via cities.json so the
-  // URL can carry only locationId and still render the correct header.
-  let displayName = params.locationName || '';
-  let displayAdm2 = params.locationAdm2 || '';
-  if (params.locationId && ID_TO_NAME.has(params.locationId)) {
-    const m = ID_TO_NAME.get(params.locationId)!;
-    if (!displayName) displayName = m.name;
-    if (!displayAdm2) displayAdm2 = m.adm2;
-  }
-
-  let weather;
-  let cacheable = true;
-  if (mockMode) {
-    // Preview mode: use mock data without calling the weather API.
-    // Override the mock location fields with the resolved selection so the
-    // header region line reflects the user's settings.
-    weather = getMockWeatherData();
-    if (displayName) weather.current.locationName = displayName;
-    if (displayAdm2) weather.current.locationAdm2 = displayAdm2;
-  } else {
-    const reqConfig = params.locationName
-      ? {
-          ...appConfig.weather,
-          locationName: params.locationName,
-          locationAdm2: params.locationAdm2 || '',
-          locationAdm1: params.locationAdm1 || '',
-        }
-      : appConfig.weather;
-
-    // Prefer Location_ID from the city list; weather is always fetched by ID
-    // (query locationId or server default). Display names only affect the header.
-    const locationId = params.locationId || undefined;
-
-    // Cache weather under a location-specific key (prefer locationId when present).
-    const weatherCacheKey = locationId
-      ? `weather:id:${locationId}`
-      : `weather:default:${reqConfig.locationId}`;
-
-    weather = weatherCache.get(weatherCacheKey);
-    if (!weather) {
-      try {
-        weather = await fetchWeatherData(reqConfig, {
-          locationId,
-          displayName: displayName || undefined,
-          displayAdm2: displayAdm2 || undefined,
-        });
-        weatherCache.set(weatherCacheKey, weather);
-      } catch (err) {
-        // API failure after all retries — do NOT use mock data.
-        // Signal the caller to serve a cached image or 503.
-        const loc = locationId || reqConfig.locationId;
-        throw new WeatherUnavailableError(`Weather data unavailable for location ${loc}`);
-      }
-    }
-  }
+): Promise<string> {
+  const locationId = params.locationId ?? appConfig.weather.locationId;
+  const data = params.mock ? getMockWeatherData() : await getWeather(locationId);
+  const city = params.locationId ? ID_TO_NAME.get(locationId) : undefined;
+  const locationName = params.locationName ?? city?.name ??
+    (params.locationId ? locationId : appConfig.weather.locationName);
+  const locationAdm2 = params.locationAdm2 ?? city?.adm2 ??
+    (params.locationId || params.locationName ? '' : appConfig.weather.locationAdm2);
+  const weather = {
+    ...data,
+    current: { ...data.current, locationName, locationAdm2 },
+  };
 
   const now = new Date();
   const calendar = buildCalendarData(now, appConfig.render.timezone);
@@ -266,11 +228,10 @@ async function renderSvg(
   // Determine night mode
   const nightPref = params.night ?? appConfig.render.nightMode;
   // displayTag is a hex bitmask (0–F): bit0 = show adm2, bit1 = show 区/县/市
-  // suffix. Accept hex ("3", "0x3"); default 0x3 (both on). bits 2–3 reserved.
+  // suffix. Accept hex ("3", "0x3"); default 0x3 (both on). bits 2–3 set the forecast interval.
   const dtRaw = params.displayTag;
   const dtParsed = dtRaw == null || dtRaw === '' ? NaN : parseInt(String(dtRaw), 16);
   const displayTag = Number.isNaN(dtParsed) ? 0x3 : Math.max(0, Math.min(0xF, dtParsed));
 
-  const svg = renderScreensaverSvg(weather, calendar, width, height, nightPref, displayTag);
-  return { svg, cacheable };
+  return renderScreensaverSvg(weather, calendar, width, height, nightPref, displayTag);
 }

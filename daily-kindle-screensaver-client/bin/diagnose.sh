@@ -69,7 +69,7 @@ fi
 log_info "-------------------------------------------------------"
 log_info "Checking Screensaver Redirect Status..."
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+SCRIPT_DIR=$PWD
 REDIRECT_FLAG="$SCRIPT_DIR/redirect.flag"
 SYSTEM_SS_DIR="/usr/share/blanket/screensaver"
 SYSTEM_SS_BAK="/usr/share/blanket/screensaver.bak"
@@ -135,19 +135,20 @@ log_info "Checking required external tools..."
 if command -v flock >/dev/null 2>&1; then
 	log_info "[PASS] 'flock' is available (update.sh uses it to prevent overlapping runs)."
 else
-	log_info "[FAIL] 'flock' NOT found! update.sh's instance lock will treat every run as"
-	log_info "[FAIL] 'another instance already running' and skip it - screensaver updates"
-	log_info "[FAIL] will silently stop working. This needs a non-flock locking fallback."
+	log_info "[INFO] No flock: using the mkdir lock fallback."
 fi
 if command -v wget >/dev/null 2>&1; then
 	log_info "[PASS] 'wget' is available."
 else
 	log_info "[FAIL] 'wget' NOT found! Downloads will always fail."
 fi
+for tool in mktemp od awk; do
+	command -v "$tool" >/dev/null 2>&1 || log_info "[FAIL] Missing required tool: $tool"
+done
 if command -v pnginfo >/dev/null 2>&1; then
-	log_info "[INFO] 'pnginfo' is available; used as the primary PNG validator."
+	log_info "[INFO] 'pnginfo' is available; used after PNG structure checks."
 else
-	log_info "[INFO] 'pnginfo' not found; falling back to the PNG magic-byte header"
+	log_info "[INFO] 'pnginfo' not found; falling back to PNG chunk structure"
 	log_info "[INFO] check in validate_download() (this is normal on stock firmware)."
 fi
 

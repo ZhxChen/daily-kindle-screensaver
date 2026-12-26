@@ -78,5 +78,5 @@ NETWORK_TIMEOUT=30
 # the real-time clock to use (0, 1 or 2)
 RTC=0
 
-# the temporary file to download the screensaver image to
+# Legacy path used to name the update lock. Downloads are staged beside the image.
 TMPFILE=/tmp/tmp.daily-kindle-screensaver.png

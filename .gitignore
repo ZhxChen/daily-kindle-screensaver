@@ -23,6 +23,7 @@ pnpm-debug.log*
 *.env
 
 # Temporary files
+/tmp/
 **/tmp/*
 !**/tmp/.gitkeep
 

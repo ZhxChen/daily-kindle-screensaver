@@ -42,7 +42,7 @@ export interface QWeatherMoonPhase {
 
 
 function buildWeatherUrl(config: WeatherConfig, path: string, locationId: string, extraParams = ''): string {
-  // locationId is expected to be pre-validated digits; still encode for defense in depth.
+  // locationId is expected to be pre-validated alphanumeric text; still encode for defense in depth.
   const loc = encodeURIComponent(locationId);
   const lang = encodeURIComponent(config.lang);
   const unit = encodeURIComponent(config.units);

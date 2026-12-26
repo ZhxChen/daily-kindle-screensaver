@@ -23,34 +23,41 @@ else
 	exit 1
 fi
 
-# Prevent two instances (e.g. a manual "Update now" from KUAL and the
-# background scheduler) from racing on the same TMPFILE/SCREENSAVERFILE at
-# the same time. flock is tied to this process's open FD, so a crashed or
-# killed instance releases the lock automatically - no stale-lock cleanup
-# needed.
-LOCKFILE="${TMPFILE:-/tmp/tmp.daily-kindle-screensaver.png}.lock"
-exec 9>"$LOCKFILE"
-if ! flock -n 9; then
-	logger "Another update.sh instance is already running, skipping this run"
-	exit 0
+if [ -z "$IMAGE_URI" ] || [ -z "$SCREENSAVERFILE" ]; then
+	logger "Set IMAGE_URI and SCREENSAVERFILE in config.sh before updating"
+	exit 1
 fi
 
-# Turn WiFi back off exactly once, however this script ends (falls through
-# normally, calls exit, or is killed by scheduler.sh's cleanup trap). Without
-# this, a kill mid-update (e.g. service restart) could leave WiFi on
-# indefinitely, since the old code only disabled it at the very last line.
-WIFI_CLEANUP_DONE=0
-cleanup_wifi () {
-	if [ "$WIFI_CLEANUP_DONE" -eq 1 ]; then
-		return
-	fi
-	WIFI_CLEANUP_DONE=1
-	if [ "x$DISABLE_WIFI" = "x1" ]; then
+# Keep the legacy lock location for compatibility with installed configurations.
+LOCKFILE="${TMPFILE:-/tmp/tmp.daily-kindle-screensaver.png}.lock"
+TMPFILE=""
+LOCKDIR=""
+RESTORE_WIFID=""
+WIFI_TOUCHED=0
+
+cleanup_update () {
+	_result=$?
+	trap - EXIT
+	trap '' HUP INT TERM
+	case "$RESTORE_WIFID" in
+		start)
+			logger "Restoring interrupted wifid restart"
+			start wifid 2>/dev/null || logger "ERROR: could not restore wifid"
+			;;
+		stop)
+			logger "Stopping temporarily started wifid"
+			stop wifid 2>/dev/null || _result=1
+			;;
+	esac
+	if [ "$WIFI_TOUCHED" = 1 ] && [ "$DISABLE_WIFI" = 1 ]; then
 		logger "Disabling WiFi"
-		lipc-set-prop com.lab126.cmd wirelessEnable 0 2>/dev/null
+		lipc-set-prop -i com.lab126.cmd wirelessEnable 0 2>/dev/null || _result=1
 	fi
+	[ -z "$TMPFILE" ] || rm -f "$TMPFILE"
+	[ -z "$LOCKDIR" ] || rmdir "$LOCKDIR"
+	exit "$_result"
 }
-trap cleanup_wifi EXIT
+trap cleanup_update EXIT
 
 # Kill whatever foreground child (wget/ping) is in flight when we are
 # signalled, so it doesn't outlive us as an orphan holding the network open -
@@ -64,7 +71,28 @@ on_interrupt () {
 	fi
 	exit 1
 }
-trap on_interrupt INT TERM
+trap on_interrupt HUP INT TERM
+
+if command -v flock >/dev/null 2>&1; then
+	exec 9>"$LOCKFILE"
+	LOCK_ERROR=$(flock -n 9 2>&1)
+	LOCK_STATUS=$?
+	if [ "$LOCK_STATUS" = 1 ] && [ -z "$LOCK_ERROR" ]; then
+		logger "Another update is running"
+		exit 0
+	elif [ "$LOCK_STATUS" != 0 ]; then
+		logger "Cannot lock $LOCKFILE: $LOCK_ERROR"
+		exit 1
+	fi
+elif mkdir "$LOCKFILE.d" 2>/dev/null; then
+	LOCKDIR="$LOCKFILE.d"
+elif [ -d "$LOCKFILE.d" ]; then
+	logger "Update lock busy: $LOCKFILE.d (reboot if left by an unclean shutdown)"
+	exit 0
+else
+	logger "Cannot create update lock: $LOCKFILE.d"
+	exit 1
+fi
 
 validate_download () {
 	if [ ! -s "$TMPFILE" ]; then
@@ -77,41 +105,59 @@ validate_download () {
 		return 1
 	fi
 
-	# When pnginfo is available, it is authoritative: on failure, reject the
-	# file outright instead of falling back to the weaker header-only check
-	# below (a truncated/corrupted file can still have a valid PNG magic
-	# header, so falling back would defeat the point of running pnginfo).
-	if command -v pnginfo >/dev/null 2>&1; then
-		if pnginfo "$TMPFILE" >/dev/null 2>&1; then
-			return 0
-		fi
+	# Check chunk boundaries even without pnginfo. od -v keeps repeated bytes.
+	# Skip compressed payloads and require a complete, terminal IEND chunk.
+	if ! od -An -v -tu1 "$TMPFILE" | awk '
+		function invalid() { bad=1; exit 1 }
+		BEGIN { split("137 80 78 71 13 10 26 10", magic); pos=0 }
+		{
+			for (i=1; i<=NF; i++) {
+				if (done) invalid()
+				if (pos<8) { if ($i!=magic[++pos]) invalid(); continue }
+				if (skip>0) {
+					n=NF-i+1; if (n>skip) n=skip
+					i+=n-1; skip-=n; continue
+				}
+				if (end) {
+					if ($i!=crc[++k]) invalid()
+					if (k==4) done=1
+					continue
+				}
+				if (++h<=4) len=len*256+$i
+				else type=type sprintf("%c",$i)
+				if (h==8) {
+					if (!chunks && (type!="IHDR" || len!=13)) invalid()
+					if (type=="IHDR" && chunks) invalid()
+					if (type=="IDAT" && len>0) data=1
+					if (type=="IEND") {
+						if (!data || len!=0) invalid()
+						end=1; split("174 66 96 130",crc)
+					} else skip=len+4
+					chunks++; h=0; len=0; type=""
+				}
+			}
+		}
+		END { if (bad || !done) exit 1 }
+	'; then
+		logger "Incomplete or invalid PNG structure"
+		return 1
+	fi
+	if command -v pnginfo >/dev/null 2>&1 && ! pnginfo "$TMPFILE" >/dev/null 2>&1; then
 		logger "Downloaded file failed pnginfo validation"
 		return 1
 	fi
-
-	if od -An -N8 -tx1 "$TMPFILE" 2>/dev/null | grep -q "89 50 4e 47 0d 0a 1a 0a"; then
-		return 0
-	fi
-
-	logger "Downloaded file is not a PNG image"
-	return 1
+	return 0
 }
 
-# do nothing if no URL is set
-if [ -z "$IMAGE_URI" ]; then
-	logger "No image URL has been set. Please edit config.sh."
-	exit 0
-fi
-
-# Ensure the screensaver directory exists
-SCREENSAVER_DIR="$(dirname "$SCREENSAVERFILE")"
-if [ ! -d "$SCREENSAVER_DIR" ]; then
-	logger "Creating screensaver directory: $SCREENSAVER_DIR"
-	mkdir -p "$SCREENSAVER_DIR"
+SCREENSAVER_DIR=$(dirname "$SCREENSAVERFILE")
+mkdir -p "$SCREENSAVER_DIR" || exit 1
+if [ -d "$SCREENSAVERFILE" ] || [ -L "$SCREENSAVERFILE" ]; then
+	logger "Refusing to overwrite a directory or symlink: $SCREENSAVERFILE"
+	exit 1
 fi
 
 # Check redirect mode status
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+SCRIPT_DIR=$PWD
 if [ -f "$SCRIPT_DIR/redirect.flag" ]; then
 	logger "Redirect mode is active, target: $SCREENSAVERFILE"
 	# Verify the system symlink is intact
@@ -133,6 +179,15 @@ lipc-set-prop -i com.lab126.powerd touchScreenSaverTimeout 1 2>/dev/null
 # can't wake the driver, so cmState stays NA for minutes. Only a wifid restart
 # (driver reload + association) reliably reconnects (~20s, verified on-device).
 # PENDING means wifid is already trying; a scan nudge is enough then.
+case "$(status wifid 2>/dev/null)" in
+	*stop/waiting*) RESTORE_WIFID=stop ;;
+esac
+WIFI_TOUCHED=1
+INITIAL_WIFI=$(lipc-get-prop com.lab126.cmd wirelessEnable 2>/dev/null)
+if [ "$INITIAL_WIFI" = 0 ]; then
+	DISABLE_WIFI=1
+	lipc-set-prop -i com.lab126.cmd wirelessEnable 1 2>/dev/null || exit 1
+fi
 CMSTATE=$(lipc-get-prop com.lab126.wifid cmState 2>/dev/null)
 logger "WiFi cmState=$CMSTATE"
 case "$CMSTATE" in
@@ -141,13 +196,25 @@ case "$CMSTATE" in
 		;;
 	NA|"")
 		logger "WiFi disconnected, restarting wifid to force re-init"
-		if [ "x$(lipc-get-prop com.lab126.cmd wirelessEnable 2>/dev/null)" != "x1" ]; then
-			lipc-set-prop -i com.lab126.cmd wirelessEnable 1 2>/dev/null
-			DISABLE_WIFI=1
+		# Arm cleanup before stop: a signal may arrive before the next command.
+		case "$(status wifid 2>/dev/null)" in
+			*stop/waiting*) : ;;
+			*)
+				if [ "$RESTORE_WIFID" != stop ]; then RESTORE_WIFID=start; fi
+				if stop wifid 2>/dev/null; then
+					sleep 2
+				else
+					logger "Could not stop wifid"
+					if [ "$RESTORE_WIFID" = start ]; then RESTORE_WIFID=""; fi
+					exit 1
+				fi
+				;;
+		esac
+		if ! start wifid 2>/dev/null; then
+			logger "Failed to start wifid"
+			exit 1
 		fi
-		stop wifid 2>/dev/null
-		sleep 2
-		start wifid 2>/dev/null
+		[ "$RESTORE_WIFID" != start ] || RESTORE_WIFID=""
 		;;
 	*)
 		logger "WiFi connecting (cmState=$CMSTATE), nudging with scan"
@@ -190,6 +257,8 @@ while [ "$ATTEMPTS" -lt "$MAX_ATTEMPTS" ]; do
 	ATTEMPTS=$((ATTEMPTS + 1))
 	logger "Attempting to download screensaver image (Attempt $ATTEMPTS of $MAX_ATTEMPTS)..."
 
+	# A sibling file keeps the final rename on the target filesystem.
+	TMPFILE=$(mktemp "$SCREENSAVER_DIR/.screensaver.XXXXXX") || exit 1
 	# -T: network timeout (seconds); -t 1: single wget try (we retry in this loop)
 	# Backgrounded so CHILD_PID is set and on_interrupt can kill wget if we are
 	# signalled mid-download, instead of leaving it orphaned.
@@ -200,7 +269,8 @@ while [ "$ATTEMPTS" -lt "$MAX_ATTEMPTS" ]; do
 	CHILD_PID=""
 	if [ "$WGET_STATUS" -eq 0 ]; then
 		if validate_download; then
-			if mv "$TMPFILE" "$SCREENSAVERFILE"; then
+			if mv -f "$TMPFILE" "$SCREENSAVERFILE"; then
+				TMPFILE=""
 				logger "Screen saver image updated"
 
 				# refresh screen (only when the device is not active)
@@ -234,7 +304,6 @@ done
 
 if [ "$SUCCESS" -eq 0 ]; then
 	logger "Failed to update screensaver after $MAX_ATTEMPTS attempts"
+	exit 1
 fi
-
-# WiFi is turned back off (if needed) by the cleanup_wifi trap set up above,
-# so it also runs when this script is killed mid-update.
+exit 0

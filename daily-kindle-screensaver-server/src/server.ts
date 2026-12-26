@@ -34,7 +34,7 @@ async function main() {
     app.log.info(`Kindle screensaver server running on http://${appConfig.host}:${appConfig.port}`);
     app.log.info(`Default dimensions: ${appConfig.render.width}x${appConfig.render.height}`);
     app.log.info(`Timezone: ${appConfig.render.timezone}`);
-    app.log.info(`Weather API key configured: ${appConfig.weather.apiKey ? 'yes' : 'no (will use mock data)'}`);
+    app.log.info(`Weather API key configured: ${appConfig.weather.apiKey ? 'yes' : 'no (only mock=1 is available)'}`);
   } catch (err) {
     app.log.error(err);
     process.exit(1);

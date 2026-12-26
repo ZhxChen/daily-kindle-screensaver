@@ -19,8 +19,7 @@ export interface RenderConfig {
 }
 
 export interface CurrentWeather {
-  location: string;
-  locationName: string;
+  locationName?: string;
   locationAdm2?: string;
   description: string;
   temp: number;
@@ -55,6 +54,7 @@ export interface TodayTemperature {
 }
 
 export interface WeatherData {
+  temperatureUnit: '°C' | '°F';
   current: CurrentWeather;
   todayTemperature?: TodayTemperature;
   forecast: ForecastItem[];

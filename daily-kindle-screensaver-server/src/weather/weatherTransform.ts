@@ -16,29 +16,11 @@ function isQWeatherNightIcon(code: number): boolean {
 
 
 export async function fetchWeatherData(
-  configOverride?: WeatherConfig,
-  opts?: { locationId?: string; displayName?: string; displayAdm2?: string },
+  cfg: WeatherConfig = appConfig.weather,
 ): Promise<WeatherData> {
   try {
-    const cfg = configOverride ?? appConfig.weather;
-
-    // Resolve Location_ID: prefer query/opts locationId (from cities.json);
-    // otherwise use the server default from env. Display names are independent
-    // of the weather API call (header only).
-    let locationId: string;
-    let locationName: string;
-    let locationAdm2: string;
-    const timezoneOffset = 28800; // +08:00 default; QWeather fx times are ISO with offset
-
-    if (opts?.locationId) {
-      locationId = opts.locationId;
-      locationName = opts.displayName || cfg.locationName;
-      locationAdm2 = opts.displayAdm2 || '';
-    } else {
-      locationId = cfg.locationId;
-      locationName = opts?.displayName || cfg.locationName;
-      locationAdm2 = opts?.displayAdm2 || cfg.locationAdm2 || '';
-    }
+    const { locationId } = cfg;
+    const timezoneOffset = 28800;
 
     // Format date to yyyyMMdd
     const now = new Date();
@@ -61,14 +43,7 @@ export async function fetchWeatherData(
       dailyPromise,
     ]);
 
-    const displayLocation = locationAdm2 && locationAdm2 !== locationName
-      ? `${locationName} · ${locationAdm2}`
-      : locationName;
-
     const currentWeather: CurrentWeather = {
-      location: displayLocation,
-      locationName,
-      locationAdm2,
       description: nowRaw.text,
       temp: Math.round(Number(nowRaw.temp)),
       feelsLike: Math.round(Number(nowRaw.feelsLike)),
@@ -86,8 +61,8 @@ export async function fetchWeatherData(
     };
 
     // Keep the full 24h hourly series — the render layer picks 5 items spaced by
-  // the displayTag-encoded interval (1–4h), so it may index up to 4*4=16.
-  const forecast: ForecastItem[] = forecastRaw.slice(0, 24).map((item) => {
+    // the displayTag-encoded interval (1–4h), so it may index up to 4*4=16.
+    const forecast: ForecastItem[] = forecastRaw.slice(0, 24).map((item) => {
       const code = Number(item.icon);
       return {
         time: new Date(item.fxTime),
@@ -99,6 +74,7 @@ export async function fetchWeatherData(
     });
 
     return {
+      temperatureUnit: cfg.units === 'i' ? '°F' : '°C',
       current: currentWeather,
       todayTemperature: parseTodayTemperature(dailyRaw ?? undefined),
       forecast,
@@ -140,7 +116,7 @@ function buildMockHourlyForecast(now: Date): ForecastItem[] {
   });
 }
 
-/** Create a simple placeholder/mock weather for development or fallback. */
+/** Create a simple placeholder/mock weather for explicit previews. */
 export function getMockWeatherData(): WeatherData {
   const now = new Date();
   const sunrise = new Date(now);
@@ -149,10 +125,8 @@ export function getMockWeatherData(): WeatherData {
   sunset.setHours(19, 3, 0, 0);
 
   return {
+    temperatureUnit: '°C',
     current: {
-      location: '金华',
-      locationName: '金华',
-      locationAdm2: '金华',
       description: '晴',
       temp: 27,
       feelsLike: 29,

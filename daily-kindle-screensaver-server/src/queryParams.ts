@@ -29,6 +29,9 @@ export interface ScreensaverQueryInput {
   norotate?: string;
 }
 
+// The bundled city list includes short alphanumeric IDs such as CA3 and 1B6D3.
+export const locationIdPattern = /^[A-Za-z0-9]{3,12}$/;
+
 export const screensaverQuerySchema = {
   type: 'object',
   additionalProperties: false,
@@ -36,7 +39,7 @@ export const screensaverQuerySchema = {
     width: { type: 'integer', minimum: 400, maximum: 2500 },
     height: { type: 'integer', minimum: 400, maximum: 2500 },
     night: { type: 'string', pattern: '^(?:off|on|auto|(?:[01]?\\d|2[0-3])-(?:[01]?\\d|2[0-3]))$' },
-    locationId: { type: 'string', pattern: '^\\d{5,12}$' },
+    locationId: { type: 'string', pattern: locationIdPattern.source },
     locationName: { type: 'string', minLength: 1, maxLength: 64 },
     locationAdm2: { type: 'string', minLength: 1, maxLength: 64 },
     locationAdm1: { type: 'string', minLength: 1, maxLength: 64 },
@@ -61,13 +64,13 @@ function parseBoolFlag(v: unknown): boolean {
 }
 
 /**
- * QWeather Location_ID is numeric (typically 9 digits). Reject anything else so
+ * Accept only bounded ASCII alphanumeric QWeather IDs so
  * it cannot inject extra query parameters into the upstream URL.
  */
 export function sanitizeLocationId(raw: unknown): string | undefined {
   const s = asString(raw)?.trim();
   if (!s) return undefined;
-  if (!/^\d{5,12}$/.test(s)) return undefined;
+  if (!locationIdPattern.test(s)) return undefined;
   return s;
 }
 

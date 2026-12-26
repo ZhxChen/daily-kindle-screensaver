@@ -160,7 +160,8 @@ get_time_to_next_fixed_update () {
 
 	if [ -z "$NEXTFIXED_TIME" ]; then
 		logger "No valid fixed update time in UPDATE_TIMES, using DEFAULTINTERVAL"
-		BEST=$DEFAULTINTERVAL
+		echo "$DEFAULTINTERVAL"
+		return
 	fi
 
 	if [ "$BEST" -gt "$MAXWAIT_MINUTES" ]; then

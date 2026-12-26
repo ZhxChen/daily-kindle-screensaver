@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test": "node --import tsx --test test/*.test.mjs",
     "dev": "tsx watch src/server.ts",
     "build": "rm -rf dist && tsc",
     "start": "node dist/server.js"
