@@ -29,15 +29,17 @@ function term(today: Date) {
 const short = (s: string, width: number) => esc(wrapText(clean(s), width, 1)[0] ?? '');
 function buildScene(w: WeatherData, c: CalendarData, tag: number) {
   const cur = w.current;
+  const windDir = cur.windDir?.trim() ?? '';
   const curve = w.forecast.slice(0, 24);
   const angle = Math.PI * Math.max(0, Math.min(1,
     (+c.today - +cur.sunrise) / (+cur.sunset - +cur.sunrise) || 0));
   return {
-    calendar: { ...c, day: c.today.getDate(), solarTerm: term(c.today), lunarYear: c.lunarYear + '年' },
+    calendar: { ...c, day: c.today.getDate(), solarTerm: term(c.today), lunarYear: c.lunarYear + '年',
+      lunarMonth: c.lunarMonth.endsWith('月') ? c.lunarMonth : c.lunarMonth + '月' },
     weather: {
       unit: w.temperatureUnit,
       current: { ...cur, locationName: short(locationLabel(w, tag), 13), icon: cur.iconCode,
-        description: short(cur.description, 5), windDir: short(cur.windDir, 6), windSpeed: short(cur.windSpeed, 5) + ' 级',
+        description: short(cur.description, 5), windDir: short(windDir && !windDir.endsWith('风') ? windDir + '风' : windDir, 6), windSpeed: short(cur.windSpeed, 5) + ' 级',
         moonPhaseName: short(cur.moonPhaseName, 5), updatedAt: fmtTime(cur.updatedAt),
         sunrise: fmtTime(cur.sunrise), sunset: fmtTime(cur.sunset) },
       forecast: w.forecast.filter((_, i) => i % (1 + (tag >> 2)) === 0).slice(0, 5)
@@ -577,8 +579,8 @@ function renderDigest(scene: Scene, t: ThemeColors, profile: Profile, articles: 
       lines.push(rect(left, row, portrait ? 368 : width, portrait ? 538 : 278, i ? t.wash : t.highlight, 16),
         text(left + 28, row + 56, 22, (item.pinned ? '置顶 · ' : '') + item.targetDate, muted),
         text(left + 28, row + 126, 38, short(item.title, portrait ? 8 : 20), fg),
-        text(left + 28, row + (portrait ? 312 : 225), Math.min(portrait ? 86 : 78, (portrait ? 310 : 720) / label.length), label, fg));
-      if (item.note) lines.push(text(left + 28, row + (portrait ? 474 : 260), 22, short(item.note, portrait ? 13 : 36), muted));
+        text(left + 28, row + (portrait ? 312 : 210), Math.min(portrait ? 86 : 78, (portrait ? 310 : 720) / label.length), label, fg));
+      if (item.note) lines.push(text(left + 28, row + (portrait ? 474 : 258), 22, short(item.note, portrait ? 13 : 36), muted));
     });
   }
   return lines.join('\n');

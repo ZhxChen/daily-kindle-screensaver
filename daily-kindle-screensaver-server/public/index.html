@@ -444,12 +444,18 @@ function scheduleRefresh() {
 async function updatePreview() {
   if (!draft) return;
   sync();
+  // Keep incomplete rows in the editor and validate all of them on save.
+  const preview = {
+    ...draft,
+    countdowns: draft.countdowns.filter(c => c.title.trim() && c.targetDate),
+    news: { ...draft.news, feeds: draft.news.feeds.filter(f => f.url.trim()) },
+  };
   const id = ++generation;
   const mock = !$('live').checked || $('long').checked;
   previewMeta.textContent = '生成中…';
   try {
     const r = await fetch('/api/preview.png?mock='+Number(mock)+'&long='+Number($('long').checked),
-      {method:'POST',headers:headers(),body:JSON.stringify(draft)});
+      {method:'POST',headers:headers(),body:JSON.stringify(preview)});
     if (!r.ok) throw Error(r.status===503?'天气数据不可用，请使用模拟预览':(await r.json()).error);
     const blob = await r.blob();
     if (id!==generation) return;
@@ -474,7 +480,12 @@ function rows(isFeed) {
       const key = el.dataset.key;
       const prop = el.type==='checkbox'?'checked':'value';
       el[prop] = item[key] ?? (key==='enabled'?true:'');
-      el.oninput = () => { item[key] = el[prop]; };
+      el.oninput = event => {
+        if (item[key] === el[prop]) return;
+        item[key] = el[prop];
+        if (event.type === 'change') scheduleRefresh();
+      };
+      el.onchange = el.oninput;
     });
     const remove = document.createElement('button');
     remove.textContent = '移除';

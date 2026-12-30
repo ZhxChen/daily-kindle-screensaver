@@ -57,6 +57,11 @@ test('all ten layouts produce valid XML, Kindle grayscale PNG and upright 800×6
     assert.equal(svg.statusCode, 200);
     assert.equal(XMLValidator.validate(svg.body), true, id);
     assert.doesNotMatch(svg.body, /NaN|undefined/);
+    if (id !== 'classic') {
+      assert.match(svg.body, /农历[^月<]{1,3}月(?!月)/, id);
+      assert.doesNotMatch(svg.body, /农历[^<]*月月/, id);
+    }
+    if (id === 'portrait') assert.match(svg.body, /东南风 <tspan/);
     const portrait = orientation === 'portrait';
     for (const [extra, width, height] of [['',1264,1680], ['&norotate=1',portrait?1264:1680,portrait?1680:1264],
       ['&width=600&height=800&norotate=1',portrait?600:800,portrait?800:600]]) {
