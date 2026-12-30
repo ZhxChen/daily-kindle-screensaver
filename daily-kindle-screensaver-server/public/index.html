@@ -137,6 +137,28 @@
     .wrap{grid-template-columns:1fr;}
     .hero h1{font-size:36px;}
   }
+  .hero{padding-top:30px;padding-bottom:0}
+  .hero h1{font-size:36px}
+  .bar,.tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:16px 0}
+  .tabs{margin-top:0;gap:4px}
+  button,input:not([type=checkbox],[type=radio]){background:var(--canvas);color:var(--body);border:1px solid var(--hairline);border-radius:8px;padding:10px;font:inherit;font-size:14px}
+  button{cursor:pointer}
+  button:hover{border-color:var(--primary)}
+  button:disabled{opacity:.5}
+  button.active{background:var(--ink);color:white}
+  .bar select,#mode{width:auto;max-width:100%}
+  .editor{border-top:1px solid #c9beaf;padding:14px 0}
+  .editor input:not([type=checkbox]),.editor select,#range,#cacheTtlMinutes{width:100%;margin-bottom:8px}
+  .editor button{margin-left:12px}
+  .editor label,.bar label,#cap,#status,.row3{font-size:14px}
+  #status{color:var(--primary-active)}
+  #news .row3{margin-top:20px}
+  dialog{margin:auto;max-width:92vw;max-height:85vh;padding:28px;border:0;border-radius:14px}
+  dialog::backdrop{background:#18171588}
+  pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;margin-top:10px}
+  .preview-card,.card,.url-card{min-width:0}
+  @media(min-width:901px){.preview-card{position:sticky;top:16px}.preview-stage img{max-height:65vh}}
+  @media(max-width:600px){.wrap,.hero,.topnav,.card,.preview-card,.url-card{padding:14px}.preview-stage{min-height:230px;padding:10px}.topnav{height:auto;flex-wrap:wrap}.tabs button{padding:8px}}
 </style>
 </head>
 <body>
@@ -148,22 +170,29 @@
   </svg>
   <div class="wordmark">Kindle 屏保<b>配置</b></div>
   <div class="nav-spacer"></div>
-  <a class="nav-link" href="/preview.svg?mock=1" target="_blank">SVG 预览</a>
+  <span id="cap"></span>
 </nav>
-
-<!-- Hero -->
 <header class="hero">
-  <h1>自定义你的 Kindle 屏保</h1>
-  <p>选择设备型号与地区，调节颜色模式与显示层级，实时预览生成的屏保图，并复制最终 URL 填入 Kindle 端的 <code>IMAGE_URI</code>。</p>
+  <h1>屏保工作台</h1>
+  <div class="bar">
+    <select id="profile" aria-label="当前档位"></select>
+    <button id="new">新建档位</button><button id="remove">删除</button>
+    <button id="json">查看 profiles.json</button>
+    <input hidden id="token" type="password" autocomplete="off" placeholder="管理令牌">
+    <button id="save" class="btn-primary">保存并刷新缓存</button>
+  </div>
+  <div id="status" role="status"></div>
 </header>
-
+<dialog id="dialog"><form method="dialog"><button>关闭</button></form><pre id="stored"></pre></dialog>
 <main class="wrap">
-
-  <!-- Left: configuration -->
-  <section class="card">
-    <h2>参数设置</h2>
-    <div class="sub">所有选项即时反映到右侧预览。</div>
-
+  <section class="card" id="controls">
+    <div class="tabs">
+      <button class="active" data-panel="basic">基础与模板</button>
+      <button data-panel="countdown">倒数日</button>
+      <button data-panel="news">RSS 新闻源</button>
+    </div>
+    <div id="basic">
+      <div class="field"><label class="lbl" for="template">版面模板</label><select id="template"></select></div>
     <div class="field">
       <label class="lbl" for="device">设备型号</label>
       <select id="device"></select>
@@ -209,6 +238,23 @@
       </label>
       <div class="res-note" id="dlNote"></div>
     </div>
+    <input id="range" placeholder="可选夜间时段，如 22-06" aria-label="自定义夜间时段">
+    </div>
+    <div id="countdown" hidden>
+      <p class="sub">选择倒数日版面后显示最近三项，置顶优先。最多保存十项。</p>
+      <div id="events"></div><button id="addEvent">＋ 添加倒数日</button>
+    </div>
+    <div id="news" hidden>
+      <p class="sub">每日新闻版面支持最多三个 RSS 或 Atom 源。测试会由服务器访问该地址。</p>
+      <div id="feeds"></div><button id="addFeed">＋ 添加新闻源</button>
+      <div class="row3">
+        <label>条数<select id="limit"><option>3</option><option>4</option><option>5</option></select></label>
+        <label>摘要行数<select id="summaryLines"><option>0</option><option>1</option><option>2</option></select></label>
+        <label>缓存分钟数<input id="cacheTtlMinutes" type="number" min="60" max="240"></label>
+        <label><input type="checkbox" id="aiSummary"> AI 摘要</label>
+        <small>启用后将把标题与摘要发送至服务器配置的 AI 服务。</small>
+      </div>
+    </div>
   </section>
 
   <!-- Right: preview -->
@@ -217,6 +263,8 @@
       <h2>实时预览</h2>
       <button class="btn-ghost" id="refreshBtn" type="button">刷新预览</button>
     </div>
+    <div class="bar"><label><input id="live" type="checkbox"> 实时数据</label>
+      <label><input id="long" type="checkbox"> 超长新闻测试（模拟）</label></div>
     <div class="preview-stage">
       <img id="preview" alt="屏保预览" />
     </div>
@@ -225,7 +273,7 @@
 
   <!-- Full width: URL output -->
   <section class="url-card full">
-    <div class="url-title">生成的图片 URL</div>
+    <div class="url-title">Kindle 图片链接 <select id="mode"><option value="new">档位链接</option><option value="old">无状态链接</option></select></div>
     <div class="url-sub">复制此地址填入 Kindle 端 <code>config.sh</code> 的 <code>IMAGE_URI</code>。</div>
     <div class="url-row">
       <div class="url-box" id="urlBox"></div>
@@ -352,137 +400,216 @@ function regionParts() {
   const distId = (CITIES[provinceSel.value] || {})[citySel.value] || {};
   return { provZh, provEn, cityZh, cityEn, distZh, distEn, distId: distId[districtSel.value] || "" };
 }
-function buildParams(forPreview) {
+const names = { classic:'经典均衡', tearoff:'极简单向历', swiss:'极简大字报', dashboard:'气象仪表盘',
+  inkserif:'中式宋韵', portrait:'桌面日历', 'weather-news':'每日新闻', 'weather-news-portrait':'每日新闻',
+  'weather-countdown':'倒数日', 'weather-countdown-portrait':'倒数日' };
+let state, draft, timer, generation = 0, active, dirty = false;
+const status = message => $('status').textContent = message;
+const headers = () => ({'Content-Type':'application/json', ...($('token').value ? {Authorization:'Bearer '+$('token').value} : {})});
+async function api(url, method='GET', payload) {
+  const response = await fetch(url, {method, headers:method==='GET'?{}:headers(), body:JSON.stringify(payload)});
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error + (data.elapsedMs==null?'':' · '+data.elapsedMs+' ms'));
+  return data;
+}
+function sync() {
   const dev = currentDevice();
-  const r = regionParts();
-  // Both URLs carry only locationId; the server reverse-looks-up the display
-  // name from cities.json, so locationName/locationAdm2/locationAdm1 are not
-  // needed. Preview additionally uses mock=1 (no API call) and norotate=1
-  // (upright landscape render for the browser; Kindle URL keeps the rotation).
-  const p = {
-    width: dev.w,
-    height: dev.h,
-    night: nightValue(),
-    displayTag: displayTagHex(),
-  };
-  if (r.distId) p.locationId = r.distId;
-  if (forPreview) {
-    p.mock = 1;
-    p.norotate = 1;
-  }
-  // omit empty
-  Object.keys(p).forEach(k => { if (p[k] === "" || p[k] == null) delete p[k]; });
-  return p;
+  draft.template = $('template').value;
+  draft.orientation = state.templates[draft.template];
+  draft.width = dev.w;
+  draft.height = dev.h;
+  draft.locationId = regionParts().distId || draft.locationId;
+  draft.displayTag = displayTagHex();
+  draft.night = $('range').value.trim() || nightValue();
+  for (const key of ['limit','summaryLines','cacheTtlMinutes']) draft.news[key] = Number($(key).value);
+  draft.news.aiSummary = $('aiSummary').checked;
+  resNote.textContent = '设备分辨率 '+dev.w+' × '+dev.h;
+  $('dlNote').textContent = 'displayTag = '+draft.displayTag;
+  const {width,height,locationId,displayTag,night,template} = draft;
+  const legacy = $('mode').value==='old';
+  urlBox.textContent = BASE + (legacy ? '/screensaver.png?'+new URLSearchParams({width,height,locationId,displayTag,night,template})
+    : '/p/'+active+'/screensaver.png');
+  urlFoot.textContent = legacy ? '无状态链接仅携带基础设置，倒数日和 RSS 需使用档位链接。' :
+    '档位链接始终读取已保存版本。修改后请保存。';
 }
-function buildQuery(params) {
-  const sp = new URLSearchParams();
-  Object.keys(params).forEach(k => sp.set(k, params[k]));
-  return sp.toString();
-}
-
-// --- URL builders ---
-function previewUrl() {
-  const params = buildParams(true);
-  params._t = Date.now(); // cache-buster
-  return `${BASE}/screensaver.png?${buildQuery(params)}`;
-}
-function finalUrl() {
-  const params = buildParams(false);
-  return `${BASE}/screensaver.png?${buildQuery(params)}`;
-}
-
-// --- render ---
-let refreshTimer = null;
 function scheduleRefresh() {
-  clearTimeout(refreshTimer);
-  refreshTimer = setTimeout(updatePreview, 300);
+  if (!draft) return;
+  dirty = true;
+  status("草稿有未保存的修改");
+  sync();
+  generation++;
+  clearTimeout(timer);
+  timer = setTimeout(updatePreview, 350);
 }
-function updatePreview() {
-  const dev = currentDevice();
-  const r = regionParts();
-  resNote.textContent = `分辨率 ${dev.w} × ${dev.h}`;
-  $("dlNote").textContent = `displayTag = ${displayTagHex()}`;
-  const url = previewUrl();
-  previewImg.src = url;
-  // Use textContent (not innerHTML) so city names cannot inject markup.
-  previewMeta.replaceChildren();
-  for (const text of [
-    `设备 ${dev.id}`,
-    `${dev.w}×${dev.h}`,
-    `颜色模式 ${nightValue()}`,
-    `${r.provZh} / ${r.cityZh} / ${r.distZh}`,
-  ]) {
-    const span = document.createElement("span");
-    span.textContent = text;
-    previewMeta.appendChild(span);
+async function updatePreview() {
+  if (!draft) return;
+  sync();
+  const id = ++generation;
+  const mock = !$('live').checked || $('long').checked;
+  previewMeta.textContent = '生成中…';
+  try {
+    const r = await fetch('/api/preview.png?mock='+Number(mock)+'&long='+Number($('long').checked),
+      {method:'POST',headers:headers(),body:JSON.stringify(draft)});
+    if (!r.ok) throw Error(r.status===503?'天气数据不可用，请使用模拟预览':(await r.json()).error);
+    const blob = await r.blob();
+    if (id!==generation) return;
+    if (previewImg.src) URL.revokeObjectURL(previewImg.src);
+    previewImg.src = URL.createObjectURL(blob);
+    previewMeta.textContent = (mock?'模拟数据':'实时数据')+' · '+draft.template+' · '+draft.locationId;
+  } catch (e) {
+    if (id===generation) previewMeta.textContent = '预览未更新 · '+e.message;
   }
-  urlBox.textContent = finalUrl();
-  urlFoot.textContent = `请求主机：${BASE}`;
 }
+function rows(isFeed) {
+  const list = isFeed ? draft.news.feeds : draft.countdowns;
+  const root = $(isFeed?'feeds':'events');
+  root.replaceChildren();
+  list.forEach((item,index)=>{
+    const row = document.createElement('div');
+    row.className = 'editor';
+    row.innerHTML = isFeed ?
+      '<input data-key="tag" maxlength="20" placeholder="栏目标签"><input data-key="url" type="url" placeholder="https://example.org/feed"><label><input data-key="enabled" type="checkbox"> 启用</label> <button class="test">测试</button>' :
+      '<input data-key="title" placeholder="事件名称" maxlength="120"><input data-key="targetDate" type="date"><select data-key="repeat"><option value="none">一次性，过期隐藏</option><option value="yearly">每年重复</option><option value="countup">过期后正计时</option></select><input data-key="note" maxlength="240" placeholder="备注"><label><input data-key="pinned" type="checkbox"> 置顶</label>';
+    row.querySelectorAll('[data-key]').forEach(el=>{
+      const key = el.dataset.key;
+      const prop = el.type==='checkbox'?'checked':'value';
+      el[prop] = item[key] ?? (key==='enabled'?true:'');
+      el.oninput = () => { item[key] = el[prop]; };
+    });
+    const remove = document.createElement('button');
+    remove.textContent = '移除';
+    remove.onclick = () => {list.splice(index,1);rows(isFeed);scheduleRefresh()};
+    row.append(remove);
+    if(isFeed) {
+      const out = document.createElement('pre');
+      row.append(out);
+      row.querySelector('.test').onclick = async () => {
+        out.textContent = '正在抓取…';
+        try {
+          const data = await api('/api/rss/test','POST',{url:item.url});
+          out.textContent = data.elapsedMs+' ms\n'+data.items.map(a=>a.title+'\n'+a.summary.slice(0,150)).join('\n\n');
+        } catch(e) { out.textContent=e.message; }
+      };
+    }
+    root.append(row);
+  });
+  $(isFeed?'addFeed':'addEvent').disabled = list.length >= (isFeed?3:10);
+}
+function choose(name, source) {
+  clearTimeout(timer);
+  active = name;
+  draft = JSON.parse(JSON.stringify(source || state.profiles[name]));
+  $('profile').replaceChildren(...Object.keys(state.profiles).map(n=>new Option(n,n)));
+  if (source) $('profile').add(new Option(name+'（草稿）',name));
+  $('profile').value = name;
+  $('template').value = draft.template;
+  const {width,height,locationId,news,night} = draft;
+  const device = DEVICES.find(d=>d.w===width && d.h===height);
+  if(!device) {
+    DEVICES.push({id:width+'x'+height,w:width,h:height});
+    deviceSel.add(new Option('自定义 '+width+' × '+height,width+'x'+height));
+  }
+  deviceSel.value = device?.id || width+'x'+height;
+  fillProvinces();
+  provinceSel.selectedIndex = -1;
+  citySel.replaceChildren();
+  districtSel.replaceChildren();
+  search: for (const [prov,cities] of Object.entries(CITIES)) {
+    for (const [city,districts] of Object.entries(cities)) {
+      for (const [district,id] of Object.entries(districts)) if (String(id)===locationId) {
+        provinceSel.value=prov; fillCities(prov); citySel.value=city; fillDistricts(prov,city); districtSel.value=district;
+        break search;
+      }
+    }
+  }
+  const bits = parseInt(draft.displayTag,16);
+  $('displayTag').checked = !!(bits&1);
+  $('displaySuffix').checked = !!(bits&2);
+  $('fcInterval').value = 1+(bits>>2);
+  $('range').value = night.includes('-') ? night : '';
+  document.querySelectorAll('[name=night]').forEach(r=>r.checked=r.value===night);
+  for(const key of ['limit','summaryLines','cacheTtlMinutes']) $(key).value=news[key];
+  $('aiSummary').checked=news.aiSummary;
+  rows(false); rows(true);
+  dirty = !!source;
+  status(source?'新档位尚未保存':'已加载版本 '+draft.configVersion);
+  updatePreview();
+}
+const discard = () => !dirty || confirm('放弃当前未保存的修改？');
+$('profile').onchange = () => { if(discard()) choose($('profile').value); else $('profile').value=active; };
+$('new').onclick = () => {
+  const name = prompt('从当前设置新建档位，名称可用英文、数字、短横线、下划线');
+  if(!name) return;
+  if(!/^[a-zA-Z0-9][\w-]{0,47}$/.test(name) || name in state.profiles) return status('名称无效或已存在');
+  sync(); choose(name,draft);
+};
+$('json').onclick = () => {
+  $('stored').textContent=JSON.stringify(state.profiles,null,2);
+  $('dialog').showModal();
+};
+async function persist(method) {
+  if (method==='DELETE' && !state.profiles[active]) {
+    if (discard()) choose(Object.keys(state.profiles)[0]);
+    return;
+  }
+  if(method==='DELETE' && !confirm('确认删除档位 '+active+'？')) return;
+  sync();
+  const name = active;
+  $('save').disabled = true;
+  try {
+    await api('/api/profiles/'+name,method,method==='PUT'?draft:undefined);
+    state = await api('/api/profiles');
+    choose(state.profiles[name]?name:Object.keys(state.profiles)[0]);
+    status(method==='PUT'?'已保存版本 '+draft.configVersion+'，图片缓存已刷新':'已删除');
+  } catch(e){status(e.message)}
+  finally { $('save').disabled = false; }
+}
+$('save').onclick=()=>persist('PUT');
+$('remove').onclick=()=>persist('DELETE');
+$('addFeed').onclick=()=>{draft.news.feeds.push({tag:'',url:'',enabled:true});rows(true);scheduleRefresh()};
+$('addEvent').onclick=()=>{draft.countdowns.push({title:'',targetDate:'',repeat:'none',pinned:false});rows(false);scheduleRefresh()};
+$('province').onchange=()=>{fillCities(provinceSel.value);fillDistricts(provinceSel.value,citySel.value);scheduleRefresh()};
+$('city').onchange=()=>{fillDistricts(provinceSel.value,citySel.value);scheduleRefresh()};
+$('controls').oninput=e=>{if(e.target.name==='night') $('range').value='';scheduleRefresh()};
+$('mode').onchange=sync;
+$('live').onchange=$('long').onchange=refreshBtn.onclick=updatePreview;
+document.querySelectorAll('[data-panel]').forEach(btn=>btn.onclick=()=>{
+  for(const el of document.querySelectorAll('[data-panel]')) {
+    $(el.dataset.panel).hidden=el!==btn;
+    el.classList.toggle('active',el===btn);
+  }
+});
+(async()=>{
+  try {
+    state=await api('/api/profiles');
+    $('cap').textContent=(state.adminAuthEnabled?'已启用管理令牌':'局域网自用免登录')+' · AI 摘要'+(state.aiConfigured?'已配置':'未配置，将使用原文');
+    $('token').hidden=!state.adminAuthEnabled;
+    for(const [id,orientation] of Object.entries(state.templates))
+      $('template').add(new Option((orientation==='portrait'?'竖屏':'横屏')+' · '+names[id],id));
+    await loadCities().catch(()=>{ $('cap').textContent+=' · 城市列表加载失败，保留原地区'; });
+    choose(Object.keys(state.profiles)[0]);
+  } catch(e){status(e.message)}
+})();
 
 // --- copy ---
 copyBtn.addEventListener("click", async () => {
-  const text = finalUrl();
+  const text = urlBox.textContent;
   try {
     await navigator.clipboard.writeText(text);
   } catch {
     // fallback for non-secure contexts
     const ta = document.createElement("textarea");
     ta.value = text; document.body.appendChild(ta); ta.select();
-    try { document.execCommand("copy"); } catch {}
+    let copied = false;
+    try { copied = document.execCommand("copy"); } catch {}
     document.body.removeChild(ta);
+    if (!copied) { urlFoot.textContent="浏览器未允许复制，请手动复制上方地址。"; return; }
   }
   copyBtn.textContent = "已复制";
   copyBtn.classList.add("copied");
   setTimeout(() => { copyBtn.textContent = "复制"; copyBtn.classList.remove("copied"); }, 1500);
 });
 
-refreshBtn.addEventListener("click", updatePreview);
-
-// --- cascading wiring ---
-provinceSel.addEventListener("change", () => {
-  fillCities(provinceSel.value);
-  fillDistricts(provinceSel.value, citySel.value);
-  scheduleRefresh();
-});
-citySel.addEventListener("change", () => {
-  fillDistricts(provinceSel.value, citySel.value);
-  scheduleRefresh();
-});
-districtSel.addEventListener("change", scheduleRefresh);
-deviceSel.addEventListener("change", scheduleRefresh);
-document.querySelectorAll('input[name="night"]').forEach(r => r.addEventListener("change", scheduleRefresh));
-$("fcInterval").addEventListener("change", scheduleRefresh);
-$("displayTag").addEventListener("change", scheduleRefresh);
-$("displaySuffix").addEventListener("change", scheduleRefresh);
-
-// --- init: load city list, then default to 浙江省 / 杭州市 / 杭州 ---
-function initRegionDefaults() {
-  fillProvinces();
-  const DEF_PROV = "浙江省|Zhejiang", DEF_CITY = "杭州市|Hangzhou", DEF_DIST = "杭州|Hangzhou";
-  provinceSel.value = DEF_PROV;
-  if (!CITIES[DEF_PROV]) { provinceSel.selectedIndex = 0; }
-  fillCities(provinceSel.value);
-  if (!(CITIES[provinceSel.value] || {})[DEF_CITY]) { citySel.selectedIndex = 0; }
-  else citySel.value = DEF_CITY;
-  fillDistricts(provinceSel.value, citySel.value);
-  if (!Array.from(districtSel.options).some(o => o.value === DEF_DIST)) { districtSel.selectedIndex = 0; }
-  else districtSel.value = DEF_DIST;
-  updatePreview();
-}
-
-(async () => {
-  try {
-    await loadCities();
-    initRegionDefaults();
-  } catch (err) {
-    // Disable the region dropdowns + show the error; preview can still work
-    // without a location override (server falls back to its configured city).
-    [provinceSel, citySel, districtSel].forEach(s => s.disabled = true);
-    resNote.textContent = "城市列表加载失败：" + (err && err.message ? err.message : err);
-    updatePreview();
-  }
-})();
 </script>
 </body>
 </html>

@@ -1,10 +1,16 @@
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { readFileSync, existsSync } from 'node:fs';
 import { join, normalize, sep } from 'node:path';
 import { appConfig, resolveQueryDimensions } from './config.js';
 import { fetchWeatherData, getMockWeatherData } from './weather/weatherTransform.js';
 import { buildCalendarData } from './calendar/calendarTransform.js';
 import { renderScreensaverSvg } from './render/renderScreensaverSvg.js';
+import { layout } from './render/layouts.js';
+import { Profiles, defaults, validate, type Profile } from './profiles.js';
+import { templates } from './templates.js';
+import { News, fetchFeed, type Article } from './news.js';
+import { Summaries } from './summary.js';
+import { localDay } from './countdowns.js';
 import { MemoryCache } from './cache/memoryCache.js';
 import {
   parseScreensaverQuery,
@@ -112,76 +118,129 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // Health check
   app.get('/health', async () => ({ ok: true, timestamp: new Date().toISOString() }));
 
-  // SVG preview (debug)
-  app.get<{ Querystring: ScreensaverQueryInput }>(
-    '/preview.svg',
-    { schema: { querystring: screensaverQuerySchema } },
-    async (req, reply) => {
-      reply.header('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
-      reply.header('Pragma', 'no-cache');
-      reply.header('Expires', '0');
-      const params = parseScreensaverQuery(req.query);
-      const { width, height } = resolveQueryDimensions(params.width, params.height);
-      let svg: string;
-      try {
-        svg = await renderSvg(width, height, params);
-      } catch (err) {
-        if (err instanceof WeatherUnavailableError) return reply.code(503).send(err.message);
-        throw err;
-      }
-      reply.header('Content-Type', 'image/svg+xml; charset=utf-8');
-      return reply.send(svg);
-    },
-  );
-
-  // PNG screensaver (main endpoint)
-  app.get<{ Querystring: ScreensaverQueryInput }>(
-    '/screensaver.png',
-    { schema: { querystring: screensaverQuerySchema } },
-    async (req, reply) => {
-      reply.header('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
-      reply.header('Pragma', 'no-cache');
-      reply.header('Expires', '0');
-      const params = parseScreensaverQuery(req.query);
-      const { width, height } = resolveQueryDimensions(params.width, params.height);
-
-      // norotate=1 skips the Kindle-display rotation (270°) so the browser preview
-      // shows the upright landscape render. The Kindle URL omits this param.
-      const noRotate = params.norotate;
-
-      const cacheKey = JSON.stringify({ ...params, width, height });
-
-      let png = pngCache.get(cacheKey);
-      if (png) {
-        reply.header('Content-Type', 'image/png');
-        return reply.send(png);
-      }
-
-      const rotateDeg = noRotate ? 0 : 270;
-      try {
-        const svg = await renderSvg(width, height, params);
-        png = await sharp(Buffer.from(svg)).rotate(rotateDeg).grayscale().removeAlpha().toColourspace('b-w').png().toBuffer();
-        pngCache.set(cacheKey, png);
-        reply.header('Content-Type', 'image/png');
-        return reply.send(png);
-      } catch (err: unknown) {
-        if (err instanceof WeatherUnavailableError) {
-          // Weather API unavailable — serve the previously cached PNG if available,
-          // otherwise return 503 so the client knows to retry later.
-          const cached = pngCache.get(cacheKey, true);
-          if (cached) {
-            console.error('Weather unavailable, serving cached PNG:', err.message);
-            reply.header('Content-Type', 'image/png');
-            reply.header('X-Weather-Status', 'stale');
-            return reply.send(cached);
-          }
-          return reply.code(503).send(err.message);
+  const dir = process.env.DATA_DIR || './data';
+  const profiles = new Profiles(dir);
+  const news = new News();
+  const summaries = new Summaries(dir);
+  const authorized = (req: FastifyRequest) => !process.env.ADMIN_TOKEN ||
+    req.headers.authorization === 'Bearer ' + process.env.ADMIN_TOKEN;
+  app.get('/api/profiles', async (_, reply) => reply.header('Cache-Control', 'no-store').send({
+    profiles: profiles.all, templates, aiConfigured: !!process.env.OPENAI_API_KEY,
+    adminAuthEnabled: !!process.env.ADMIN_TOKEN,
+  }));
+  for (const method of ['PUT', 'DELETE'] as const) {
+    app.route<{ Params: { profile: string } }>({ method, url: '/api/profiles/:profile',
+      handler: async (req, reply) => {
+        if (!authorized(req)) return reply.code(401).send({ error: '管理令牌无效' });
+        const name = req.params.profile;
+        try {
+          const result = profiles.change(name, method === 'PUT' ? req.body ?? {} : undefined);
+          pngCache.deletePrefix(name + ':');
+          return result ?? { ok: true };
+        } catch (err) {
+          if ((err as NodeJS.ErrnoException).code) return reply.code(500).send({ error: '无法保存配置' });
+          return reply.code(400).send({ error: (err as Error).message });
         }
-        app.log.error(err);
-        return reply.code(500).send('Screensaver rendering failed');
+      },
+    });
+  }
+  app.post<{ Body: { url: string } }>('/api/rss/test', async (req, reply) => {
+    if (!authorized(req)) return reply.code(401).send({ error: '管理令牌无效' });
+    const start = Date.now();
+    try {
+      const items = (await fetchFeed(req.body?.url)).slice(0, 3).map(({ title, summary }) => ({ title, summary }));
+      return { items, elapsedMs: Date.now() - start };
+    } catch (error) {
+      const message = (error as Error).message;
+      return reply.code(400).send({ elapsedMs: Date.now() - start,
+        error: /^(禁止访问私网|仅支持 HTTP 或 HTTPS|RSS 超过 2 MB|重定向超过 3 次)$/.test(message)
+          ? message : '抓取失败，请检查地址、响应格式或超时' });
+    }
+  });
+
+  async function respond(reply: FastifyReply, params: ScreensaverQuery, png: boolean,
+    saved?: Profile, name = '', draft = false, long = false) {
+    reply.header('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
+    reply.header('Pragma', 'no-cache').header('Expires', '0');
+    const p = { ...(saved ?? defaults(params.template ?? 'classic')) };
+    const { width, height } = resolveQueryDimensions(saved?.width ?? params.width, saved?.height ?? params.height);
+    const portrait = p.orientation === 'portrait';
+    // Preserve explicit dimensions for legacy callers without a template.
+    const swap = (saved || params.template) && (portrait ? width > height : height > width);
+    p.width = swap ? height : width;
+    p.height = swap ? width : height;
+    if (!saved) {
+      p.night = params.night ?? p.night;
+      p.displayTag = params.displayTag ?? p.displayTag;
+    }
+    const now = new Date();
+    const key = imageKey(name, p.configVersion, params, now);
+    const cached = png && !draft && pngCache.get(key);
+    if (cached) return reply.type('image/png').send(cached);
+    try {
+      const weather = await labeledWeather(params, saved?.locationId);
+      const calendar = buildCalendarData(now, appConfig.render.timezone);
+      let articles: Article[] = [];
+      if (p.template.startsWith('weather-news')) {
+        articles = params.mock ? mockNews(p, long) :
+          await summaries.apply(await news.read(p.news), p.news.aiSummary && p.news.summaryLines > 0);
       }
-    },
-  );
+      const svg = !saved && !params.template
+        ? renderScreensaverSvg(weather, calendar, width, height, p.night, parseInt(p.displayTag, 16))
+        : layout(weather, calendar, p, articles);
+      if (!png) return reply.type('image/svg+xml; charset=utf-8').send(svg);
+      const buffer = await sharp(Buffer.from(svg)).rotate(portrait || params.norotate ? 0 : 270)
+        .grayscale().removeAlpha().toColourspace('b-w').png().toBuffer();
+      if (!draft && (!saved || profiles.get(name) === saved)) pngCache.set(key, buffer);
+      return reply.type('image/png').send(buffer);
+    } catch (err) {
+      if (err instanceof WeatherUnavailableError) {
+        const stale = png && !draft && pngCache.get(key, true);
+        if (stale) return reply.header('X-Weather-Status', 'stale').type('image/png').send(stale);
+        return reply.code(503).send(err.message);
+      }
+      app.log.error(err);
+      return reply.code(500).send('Screensaver rendering failed');
+    }
+  }
+
+  for (const png of [true, false]) {
+    const path = png ? '/screensaver.png' : '/preview.svg';
+    app.get<{ Querystring: ScreensaverQueryInput }>(path, { schema: { querystring: screensaverQuerySchema } },
+      async (req, reply) => respond(reply, parseScreensaverQuery(req.query), png));
+    app.get<{ Params: { profile: string }; Querystring: ScreensaverQueryInput }>('/p/:profile' + path,
+      async (req, reply) => {
+        const name = req.params.profile;
+        const p = profiles.get(name);
+        if (!p) return reply.code(404).send({ error: '档位不存在' });
+        const { mock, norotate } = req.query;
+        return respond(reply, parseScreensaverQuery({ mock, norotate }), png, p, name);
+      });
+    app.post<{ Querystring: { mock?: string; long?: string } }>('/api/preview.' + (png ? 'png' : 'svg'),
+      async (req, reply) => {
+        const mock = req.query.mock === '1';
+        let p: Profile;
+        try { p = validate({ ...req.body as object, configVersion: 1 }); }
+        catch { return reply.code(400).send({ error: '请检查档位、倒数日与 RSS 参数' }); }
+        // A live draft with user-supplied feeds can perform the same requests as /api/rss/test.
+        if (!mock && p.template.startsWith('weather-news') && p.news.feeds.some(f => f.enabled !== false)
+            && !authorized(req)) return reply.code(401).send({ error: '管理令牌无效' });
+        return respond(reply, { mock, norotate: true }, png, p, '', true, req.query.long === '1');
+      });
+  }
+}
+
+export function imageKey(name: string, version: number, params: ScreensaverQuery, now: Date) {
+  return name + ':' + JSON.stringify([localDay(now), version, params]);
+}
+
+function mockNews(p: Profile, long: boolean): Article[] {
+  return ['城市图书馆延长周末开放时间', '沿江步道新增三处观景台', '社区书展本周开幕',
+    '气象站发布周末出行提示', '秋季摄影作品展今日开放'].slice(0, p.news.limit).map((title, i) => ({
+      title: long ? title + ' · 超长新闻标题与 Kindle 阅读排版测试'.repeat(5) : title,
+      summary: '这是模拟新闻，用于检查中文、English 和数字 123 的混合排版。'.repeat(long ? 6 : 1),
+      link: '', guid: '', tag: p.news.feeds[i % p.news.feeds.length]?.tag,
+    }));
 }
 
 // Share only upstream results. Each render applies its own display labels.
@@ -205,33 +264,16 @@ async function getWeather(locationId: string): Promise<WeatherData> {
   return request;
 }
 
-async function renderSvg(
-  width: number,
-  height: number,
-  params: ScreensaverQuery,
-): Promise<string> {
-  const locationId = params.locationId ?? appConfig.weather.locationId;
+async function labeledWeather(params: ScreensaverQuery, id?: string): Promise<WeatherData> {
+  const locationId = id ?? params.locationId ?? appConfig.weather.locationId;
   const data = params.mock ? getMockWeatherData() : await getWeather(locationId);
-  const city = params.locationId ? ID_TO_NAME.get(locationId) : undefined;
+  const city = (id ?? params.locationId) ? ID_TO_NAME.get(locationId) : undefined;
   const locationName = params.locationName ?? city?.name ??
-    (params.locationId ? locationId : appConfig.weather.locationName);
+    ((id ?? params.locationId) ? locationId : appConfig.weather.locationName);
   const locationAdm2 = params.locationAdm2 ?? city?.adm2 ??
-    (params.locationId || params.locationName ? '' : appConfig.weather.locationAdm2);
-  const weather = {
+    ((id ?? params.locationId) || params.locationName ? '' : appConfig.weather.locationAdm2);
+  return {
     ...data,
     current: { ...data.current, locationName, locationAdm2 },
   };
-
-  const now = new Date();
-  const calendar = buildCalendarData(now, appConfig.render.timezone);
-
-  // Determine night mode
-  const nightPref = params.night ?? appConfig.render.nightMode;
-  // displayTag is a hex bitmask (0–F): bit0 = show adm2, bit1 = show 区/县/市
-  // suffix. Accept hex ("3", "0x3"); default 0x3 (both on). bits 2–3 set the forecast interval.
-  const dtRaw = params.displayTag;
-  const dtParsed = dtRaw == null || dtRaw === '' ? NaN : parseInt(String(dtRaw), 16);
-  const displayTag = Number.isNaN(dtParsed) ? 0x3 : Math.max(0, Math.min(0xF, dtParsed));
-
-  return renderScreensaverSvg(weather, calendar, width, height, nightPref, displayTag);
 }

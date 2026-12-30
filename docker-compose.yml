@@ -10,4 +10,13 @@ services:
       - QWEATHER_API_KEY=YOUR_QWEATHER_API_KEY
       - QWEATHER_API_HOST=YOUR_QWEATHER_API_HOST
       - TZ=Asia/Shanghai
+      - DATA_DIR=/app/data
+      # - ADMIN_TOKEN=${ADMIN_TOKEN}
+      # - RSS_BLOCK_PRIVATE_IP=true
+      # - OPENAI_API_KEY=${OPENAI_API_KEY}
+      # - OPENAI_BASE_URL=https://api.openai.com/v1
+      # - OPENAI_MODEL=gpt-4o-mini
+      # - OPENAI_TIMEOUT_MS=8000
+    volumes:
+      - ./data:/app/data
     restart: unless-stopped

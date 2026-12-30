@@ -46,26 +46,8 @@ export function renderScreensaverSvg(
   //   bits 2–3 (0x4, 0x8): bottom hourly-forecast interval, encoded as
   //     (interval - 1) → 0..3 meaning 1..4 hours between the 5 slots.
   //     Default 0x3 → bits 2–3 = 0 → interval 1h (consecutive hours).
-  const showAdm2Bit = (displayTag & 0x1) !== 0;
-  const showSuffixBit = (displayTag & 0x2) !== 0;
   const hourInterval = ((displayTag >> 2) & 0x3) + 1;
-
-  const rawName = weather.current.locationName || '';
-  const adm2Raw = weather.current.locationAdm2 || '';
-  // The suffix bit governs BOTH names: district (区/县/市) and adm2 (市).
-  const stripDistrict = (s: string) => s.replace(/[区县市]$/, '');
-  const stripAdm2 = (s: string) => s.replace(/市$/, '');
-  const districtName = showSuffixBit ? rawName : stripDistrict(rawName);
-  const adm2Display = showSuffixBit ? adm2Raw : stripAdm2(adm2Raw);
-
-  // Suppress adm2 when it would duplicate the district (e.g. the prefecture
-  // node "金华" vs adm2 "金华市"), regardless of the showAdm2 bit — compare
-  // the suffix-stripped cores so the dedup holds under either suffix setting.
-  const districtCore = stripDistrict(districtName);
-  const adm2Core = stripAdm2(adm2Display);
-  const isSame = !!adm2Raw && districtCore === adm2Core;
-  const showAdm2 = showAdm2Bit && !!adm2Raw && !isSame;
-  const townName = showAdm2 ? `${districtName} · ${adm2Display}` : districtName;
+  const townName = locationLabel(weather, displayTag);
 
   lines.push(`<text x="${sx(56)}" y="${sy(104)}" font-family="sans-serif" font-weight="800" font-size="${f(58)}" fill="${theme.text}">${esc(townName)}</text>`);
   lines.push(`<text x="${sx(56)}" y="${sy(137)}" font-family="sans-serif" font-weight="600" font-size="${f(21)}" fill="${theme.muted}">${esc(`更新 ${fmtTime(weather.current.updatedAt)}`)}</text>`);
@@ -266,4 +248,26 @@ export function renderScreensaverSvg(
 <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
 ${lines.join('\n')}
 </svg>`;
+}
+
+export function locationLabel(weather: WeatherData, displayTag: number) {
+  const showAdm2Bit = (displayTag & 0x1) !== 0;
+  const showSuffixBit = (displayTag & 0x2) !== 0;
+
+  const rawName = weather.current.locationName || '';
+  const adm2Raw = weather.current.locationAdm2 || '';
+  // The suffix bit governs BOTH names: district (区/县/市) and adm2 (市).
+  const stripDistrict = (s: string) => s.replace(/[区县市]$/, '');
+  const stripAdm2 = (s: string) => s.replace(/市$/, '');
+  const districtName = showSuffixBit ? rawName : stripDistrict(rawName);
+  const adm2Display = showSuffixBit ? adm2Raw : stripAdm2(adm2Raw);
+
+  // Suppress adm2 when it would duplicate the district (e.g. the prefecture
+  // node "金华" vs adm2 "金华市"), regardless of the showAdm2 bit — compare
+  // the suffix-stripped cores so the dedup holds under either suffix setting.
+  const districtCore = stripDistrict(districtName);
+  const adm2Core = stripAdm2(adm2Display);
+  const isSame = !!adm2Raw && districtCore === adm2Core;
+  const showAdm2 = showAdm2Bit && !!adm2Raw && !isSame;
+  return showAdm2 ? `${districtName} · ${adm2Display}` : districtName;
 }

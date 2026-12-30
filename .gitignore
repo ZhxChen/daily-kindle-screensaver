@@ -61,3 +61,6 @@ docker-compose.dev.yml
 CLAUDE.md
 
 
+
+/data/
+/daily-kindle-screensaver-server/data/

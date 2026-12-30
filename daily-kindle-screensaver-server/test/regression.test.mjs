@@ -1,10 +1,12 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import Fastify from 'fastify';
 import sharp from 'sharp';
 
+const dataDir = mkdtempSync('tmp/regression-');
 Object.assign(process.env, {
+  DATA_DIR: dataDir,
   TZ: 'Asia/Shanghai', QWEATHER_API_HOST: 'example.invalid', QWEATHER_API_KEY: 'test-only',
   QWEATHER_LOCATION_ID: 'CA3', QWEATHER_UNITS: 'i', CACHE_TTL_SECONDS: '60',
   PNG_STALE_SECONDS: '120', KINDLE_NIGHT_MODE: 'off',
@@ -36,6 +38,7 @@ after(async () => {
   globalThis.fetch = originalFetch;
   await app.close();
   disposeCaches();
+  rmSync(dataDir, { recursive: true });
 });
 
 test('all city IDs pass schema and parser, including short IDs', async () => {

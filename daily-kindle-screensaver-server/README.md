@@ -8,8 +8,57 @@
 - 📅 **农历与节气**：日历部分集成了农历日期与中国传统二十四节气。
 - 🌤️ **天气数据对接**：支持对接和风天气 (QWeather) API 获取真实的天气数据。使用 `mock=1` 可离线预览。
 - 🐳 **Docker 支持**：提供 Dockerfile 和 Docker Compose 配置文件，支持一键式容器化快速部署。
-- 🔤 **中文字体适配**：容器内已预装 `fontconfig` 及 Noto Sans CJK 中文字体，确保渲染出的中文字符（星期、农历、节气、更新时间等）显示正常。
+- 🔤 **中文字体适配**：容器内已预装 `fontconfig` 及 Noto Sans CJK 与 Noto Serif CJK 中文字体，确保渲染出的中文字符（星期、农历、节气、更新时间等）显示正常。
 
+
+## 选择版面并保存档位
+
+打开 `/`，选择机型与地区，在「基础与模板」切换版面。预览默认使用模拟天气和模拟新闻，倒数日取当前草稿。勾选「实时数据」会请求真实天气、已启用的新闻源及可选 AI 服务。「超长新闻测试」强制使用模拟数据。点击「保存并刷新缓存」，再复制档位链接到 Kindle 的 `IMAGE_URI`。以后修改该档位无需再改 Kindle。
+
+| 内容 | 横屏 | 竖屏 |
+|---|---|---|
+| 天气日历 | `classic` 经典、`tearoff` 单向历、`swiss` 大字报、`dashboard` 仪表盘、`inkserif` 宋韵 | `portrait` |
+| 新闻 | `weather-news` | `weather-news-portrait` |
+| 倒数日 | `weather-countdown` | `weather-countdown-portrait` |
+
+请求指定模板时，服务端按方向排列长短边并等比缩放。横屏 PNG 默认旋转 270°，竖屏和预览无需旋转。旧链接不带 `template` 时沿用经典版面和原尺寸规则。无状态链接不读取档位的新闻源或倒数日。
+
+### 档位与数据目录
+
+首次启动在 `DATA_DIR`（默认 `./data`）创建 `profiles.json`，含 `landscape`、`portrait`。两份 Compose 都挂载 `./data:/app/data`，相对路径以各自的 Compose 文件为准。请确保服务进程能写入目录。同一目录仅供单个实例使用。配置在同目录写临时文件后原子替换，损坏内容会备份为 `profiles.json.bak-*` 后恢复默认值。保存时递增版本并清除该档位图片缓存，跨本地午夜不复用旧图。
+
+| 请求 | 说明 |
+|---|---|
+| `GET /api/profiles` | 返回 `profiles`、模板方向表 `templates` 及 `aiConfigured`、`adminAuthEnabled` |
+| `PUT /api/profiles/:profile` | 提交完整档位 JSON，创建或替换，版本由服务端生成 |
+| `DELETE /api/profiles/:profile` | 删除档位，默认档位至少保留一个 |
+| `GET /p/:profile/screensaver.png` | Kindle 图片，支持 `mock=1` 与 `norotate=1` |
+| `GET /p/:profile/preview.svg` | 正向 SVG，支持 `mock=1` |
+| `POST /api/preview.png`、`POST /api/preview.svg` | 请求体为草稿档位，默认实时，`?mock=1&long=1` 测试超长新闻。不保存草稿 |
+| `POST /api/rss/test` | 提交 `{"url":"https://example.org/feed"}`，返回耗时和最多三条标题与摘要，失败时返回错误 |
+
+例如把以下 JSON 提交到 `PUT /api/profiles/desk`，再打开 `/p/desk/preview.svg?mock=1`。档位名用英文字母或数字开头，可含下划线与短横线，最长 48 字符。
+
+```json
+{
+  "orientation": "portrait",
+  "template": "weather-countdown-portrait",
+  "width": 1680, "height": 1264,
+  "locationId": "101210910", "displayTag": "3", "night": "auto",
+  "countdowns": [
+    {"title": "元旦", "targetDate": "2027-01-01", "repeat": "yearly", "pinned": true}
+  ],
+  "news": {
+    "feeds": [{"tag": "阅读", "url": "https://example.org/feed", "enabled": false}],
+    "limit": 5, "summaryLines": 2, "cacheTtlMinutes": 120, "aiSummary": false
+  }
+}
+```
+
+- 倒数日最多十条，支持可选备注 `note`。以进程 `TZ` 的自然日为准，优先置顶，再按相距天数绝对值取前三。`none` 过期隐藏，`yearly` 自动滚动并在平年将 2 月 29 日调整为 28 日，`countup` 过期显示已过天数。
+- 最多三个 RSS 2.0 或 Atom 1.0 源。每源限时 7 秒、2 MiB、三次重定向。按源交错去重，显示 3–5 条，每条 0–2 行摘要。缓存 60–240 分钟，抓取失败可使用内存中的上次结果，重启后清空。无可用结果时显示占位文案。
+- 默认仅适合可信局域网。配置 `ADMIN_TOKEN` 后，用 `Authorization: Bearer <token>` 访问写接口、RSS 测试及可请求外部地址的实时草稿预览。读取档位、图片和模拟预览仍然公开。避免在新闻源地址中嵌入密钥或私人订阅令牌。`RSS_BLOCK_PRIVATE_IP` 默认 `false`，允许局域网 RSSHub，设为 `true` 会检查每次连接及重定向的目标地址。
+- 在服务端设置 `OPENAI_API_KEY` 后，只有启用 `news.aiSummary` 且显示摘要的新闻版面才会将文章标题与原摘要发送至兼容服务。默认 `OPENAI_BASE_URL=https://api.openai.com/v1`、`OPENAI_MODEL=gpt-4o-mini`、`OPENAI_TIMEOUT_MS=8000`。失败回退原摘要。按文章链接、GUID 或标题的哈希在 `ai-summary-cache.json` 保留最多 500 条摘要。
 
 ## 接口说明 (Endpoints)
 
@@ -27,6 +76,7 @@
 
 | 参数名 | 示例值 | 说明 |
 |---|---|---|
+| `template` | `swiss` | 使用上表中的模板名，默认 `classic` |
 | `width` | `1680` | 输出图像宽度 (范围: 400–2500) |
 | `height` | `1264` | 输出图像高度 (范围: 400–2500) |
 | `night` | `on` / `off` / `auto` / `22-06` | 深色/夜间模式控制。`auto` 会根据 API 获取的日出日落时间自动计算；`22-06` 为自定义 22 点到次日 6 点为夜间。 |

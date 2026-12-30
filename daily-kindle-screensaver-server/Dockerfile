@@ -20,6 +20,8 @@ ENV NODE_ENV=production
 RUN apt-get update && apt-get install -y --no-install-recommends \
     fontconfig \
     fonts-noto-cjk \
+    fonts-noto-cjk-extra \
+    && fc-cache -f \
     && rm -rf /var/lib/apt/lists/*
 
 COPY package*.json ./
@@ -32,7 +34,7 @@ COPY public ./public
 COPY --from=builder /app/public/cities.json ./public/cities.json
 
 # Create a directory for tmp if needed
-RUN mkdir -p tmp
+RUN mkdir -p tmp /app/data
 
 EXPOSE 3000
 CMD ["npm", "start"]

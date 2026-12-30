@@ -1,9 +1,11 @@
+import { templates, type Template } from './templates.js';
 /**
  * Typed parsing/validation for /screensaver.png and /preview.svg query strings.
  * Query values arrive as strings (or string[]); we coerce and clamp safely.
  */
 
 export interface ScreensaverQuery {
+  template?: Template;
   width?: number;
   height?: number;
   night?: string;
@@ -17,6 +19,7 @@ export interface ScreensaverQuery {
 }
 
 export interface ScreensaverQueryInput {
+  template?: Template;
   width?: number;
   height?: number;
   night?: string;
@@ -36,6 +39,7 @@ export const screensaverQuerySchema = {
   type: 'object',
   additionalProperties: false,
   properties: {
+    template: { type: 'string', enum: Object.keys(templates) },
     width: { type: 'integer', minimum: 400, maximum: 2500 },
     height: { type: 'integer', minimum: 400, maximum: 2500 },
     night: { type: 'string', pattern: '^(?:off|on|auto|(?:[01]?\\d|2[0-3])-(?:[01]?\\d|2[0-3]))$' },
@@ -100,6 +104,7 @@ export function parseScreensaverQuery(raw: ScreensaverQueryInput | undefined | n
   const height = heightRaw != null && heightRaw !== '' ? Number(heightRaw) : undefined;
 
   return {
+    template: q.template,
     width: width != null && Number.isFinite(width) ? width : undefined,
     height: height != null && Number.isFinite(height) ? height : undefined,
     night: sanitizeNightMode(q.night),

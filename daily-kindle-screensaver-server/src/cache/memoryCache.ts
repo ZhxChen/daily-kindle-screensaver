@@ -67,6 +67,10 @@ export class MemoryCache<T> {
     return this.store.size;
   }
 
+  deletePrefix(prefix: string): void {
+    for (const key of this.store.keys()) if (key.startsWith(prefix)) this.store.delete(key);
+  }
+
   clear(): void {
     this.store.clear();
   }

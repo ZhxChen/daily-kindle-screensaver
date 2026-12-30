@@ -59,6 +59,8 @@ services:
       - QWEATHER_API_KEY=YOUR_QWEATHER_API_KEY
       - QWEATHER_API_HOST=YOUR_QWEATHER_API_HOST
       - TZ=Asia/Shanghai
+    volumes:
+      - ./data:/app/data
     restart: unless-stopped
 ```
 
@@ -71,7 +73,9 @@ docker compose up -d
 服务启动后将监听 `3000` 端口。
 
 
-服务运行后，在浏览器中访问 `http://<your-server-ip>:3000/` 即可打开**配置面板 UI**。在面板中，您可以搜索并选择您的城市，预览生成的锁屏图像。
+服务运行后，在浏览器中访问 `http://<your-server-ip>:3000/` 即可打开**配置面板 UI**。选择机型、地区与模板后，保存档位并复制链接。默认横屏链接为 `/p/landscape/screensaver.png`，竖屏为 `/p/portrait/screensaver.png`。保留原有 `/screensaver.png` 地址即可继续使用无状态模式。
+
+十套版面支持天气日历、倒数日与 RSS 新闻。档位和可选 AI 摘要缓存保存在 Compose 文件旁的 `data/`。默认局域网免登录，请勿直接暴露公网。管理令牌、私网访问限制与 AI 服务配置见[服务端说明](daily-kindle-screensaver-server/README.md)。
 
 
 ---
@@ -82,7 +86,7 @@ docker compose up -d
    ```text
    /mnt/us/extensions/daily-kindle-screensaver-client/
    ```
-2. 在浏览器中打开服务端的配置面板（`http://<your-server-ip>:3000/`），在面板中配置好城市、宽度、高度等参数并生成满意的预览图后，**点击面板上的“复制链接”按钮**，即可获得一键生成的专属壁纸 URL。
+2. 在浏览器中打开服务端的配置面板（`http://<your-server-ip>:3000/`），在面板中配置好城市、宽度、高度等参数并生成满意的预览图后，**保存档位并点击“复制”**，即可获得一键生成的专属壁纸 URL。
 3. 编辑 Kindle 上的 `bin/config.sh`（请确保使用支持 Unix 换行符的编辑器，如 VS Code、Vim 等）：
    - `IMAGE_URI`：直接粘贴刚才从网页端复制的一键生成 URL。
    - `UPDATE_TIMES`：设置每天的固定更新时间，例如 `06:00 08:00 10:00 14:00 18:00 22:00`。
@@ -99,7 +103,7 @@ docker compose up -d
 
 和风天气（QWeather）的套餐、接口分组、免费额度和计费规则可能调整，请以和风天气控制台中当前订阅计划及官方价格说明为准。本项目不保证固定的免费请求额度。
 
-同一服务进程内，相同城市的并发请求共用一次天气查询，缓存有效期由 `CACHE_TTL_SECONDS` 控制。每次未命中天气缓存时，服务端请求实时天气、逐小时预报、逐日预报、日出日落和月相，共 5 次上游调用。配置面板使用 `mock=1` 预览，不调用天气服务。
+同一服务进程内，相同城市的并发请求共用一次天气查询，缓存有效期由 `CACHE_TTL_SECONDS` 控制。每次未命中天气缓存时，服务端请求实时天气、逐小时预报、逐日预报、日出日落和月相，共 5 次上游调用。配置面板默认使用 `mock=1` 预览，不调用天气服务。
 
 按单台设备、每月 30 天、每次刷新都未命中缓存且无重试估算，每 2 小时刷新约调用 1,800 次，每 15 分钟刷新约调用 14,400 次。失败重试、额外唤醒和多地点使用会影响实际用量。建议在和风天气控制台核对用量并设置费用告警。
 
