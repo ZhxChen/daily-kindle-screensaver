@@ -1,6 +1,6 @@
 # Kindle 动态天气日历屏保
 
-已越狱的 Kindle 可定时唤醒，从自建服务端下载最新的 PNG 图片并自动更新锁屏。14 套横屏和竖屏版面可展示天气预报、农历与节气，还可加入自定义倒数日，或通过 RSS/Atom 订阅每日新闻（Beta），按需开启 AI 摘要。
+已越狱的 Kindle 可定时唤醒，从自建服务端下载最新的 PNG 图片并自动更新锁屏。8 套横屏和竖屏版面可展示天气预报、农历与节气，还可加入自定义倒数日，或通过 RSS/Atom 订阅每日新闻（Beta），按需开启 AI 摘要。
 
 > 提示：左右滑动下方画廊预览各主题效果，点击图片可查看清晰大图。
 
@@ -12,14 +12,12 @@
     <td align="center"><a href="docs/previews/dashboard.png"><img src="docs/previews/dashboard.png" width="340" alt="仪表盘预览" /></a><br/>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<strong>仪表盘</strong>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<br/><code>dashboard</code></td>
     <td align="center"><a href="docs/previews/inkserif.png"><img src="docs/previews/inkserif.png" width="340" alt="宋韵预览" /></a><br/>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<strong>宋韵</strong>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<br/><code>inkserif</code></td>
     <td align="center"><a href="docs/previews/weather-countdown.png"><img src="docs/previews/weather-countdown.png" width="340" alt="倒数日 · 双栏卡片预览" /></a><br/>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<strong>倒数日 · 双栏卡片</strong>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<br/><code>weather-countdown</code></td>
-    <td align="center"><a href="docs/previews/weather-countdown-bento.png"><img src="docs/previews/weather-countdown-bento.png" width="340" alt="倒数日 · Bento 矩阵预览" /></a><br/>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<strong>倒数日 · Bento 矩阵</strong>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<br/><code>weather-countdown-bento</code></td>
-    <td align="center"><a href="docs/previews/weather-countdown-focus.png"><img src="docs/previews/weather-countdown-focus.png" width="340" alt="倒数日 · 焦点看板预览" /></a><br/>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<strong>倒数日 · 焦点看板</strong>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<br/><code>weather-countdown-focus</code></td>
     <td align="center"><a href="docs/previews/weather-news.png"><img src="docs/previews/weather-news.png" width="340" alt="每日新闻（Beta）预览" /></a><br/>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<strong>每日新闻（Beta）</strong>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<br/><code>weather-news</code></td>
   </tr>
 </table>
 
 <details>
-<summary>展开查看全部 14 套横屏 / 竖屏版面完整对照</summary>
+<summary>展开查看全部 8 套版面完整对照</summary>
 
 ### 纯天气日历（6 套）
 
@@ -38,29 +36,19 @@
   </tr>
 </table>
 
-### 倒数日（6 套）
+### 倒数日（1 套）
 
 <table>
   <tr>
     <td align="center"><a href="docs/previews/weather-countdown.png"><img src="docs/previews/weather-countdown.png" width="360" alt="倒数日 · 双栏卡片预览" /></a><br/><strong>倒数日 · 双栏卡片</strong><br/><code>weather-countdown</code></td>
-    <td align="center"><a href="docs/previews/weather-countdown-portrait.png"><img src="docs/previews/weather-countdown-portrait.png" width="260" alt="倒数日 · 双栏卡片竖屏预览" /></a><br/><strong>倒数日 · 双栏卡片竖屏</strong><br/><code>weather-countdown-portrait</code></td>
-  </tr>
-  <tr>
-    <td align="center"><a href="docs/previews/weather-countdown-bento.png"><img src="docs/previews/weather-countdown-bento.png" width="360" alt="倒数日 · Bento 矩阵预览" /></a><br/><strong>倒数日 · Bento 矩阵</strong><br/><code>weather-countdown-bento</code></td>
-    <td align="center"><a href="docs/previews/weather-countdown-bento-portrait.png"><img src="docs/previews/weather-countdown-bento-portrait.png" width="260" alt="倒数日 · Bento 矩阵竖屏预览" /></a><br/><strong>倒数日 · Bento 矩阵竖屏</strong><br/><code>weather-countdown-bento-portrait</code></td>
-  </tr>
-  <tr>
-    <td align="center"><a href="docs/previews/weather-countdown-focus.png"><img src="docs/previews/weather-countdown-focus.png" width="360" alt="倒数日 · 焦点看板预览" /></a><br/><strong>倒数日 · 焦点看板</strong><br/><code>weather-countdown-focus</code></td>
-    <td align="center"><a href="docs/previews/weather-countdown-focus-portrait.png"><img src="docs/previews/weather-countdown-focus-portrait.png" width="260" alt="倒数日 · 焦点看板竖屏预览" /></a><br/><strong>倒数日 · 焦点看板竖屏</strong><br/><code>weather-countdown-focus-portrait</code></td>
   </tr>
 </table>
 
-### 每日新闻（Beta，2 套）
+### 每日新闻（Beta，1 套）
 
 <table>
   <tr>
     <td align="center"><a href="docs/previews/weather-news.png"><img src="docs/previews/weather-news.png" width="360" alt="每日新闻（Beta）预览" /></a><br/><strong>每日新闻（Beta）</strong><br/><code>weather-news</code></td>
-    <td align="center"><a href="docs/previews/weather-news-portrait.png"><img src="docs/previews/weather-news-portrait.png" width="260" alt="每日新闻竖屏（Beta）预览" /></a><br/><strong>每日新闻竖屏（Beta）</strong><br/><code>weather-news-portrait</code></td>
   </tr>
 </table>
 
@@ -86,7 +74,7 @@
 │   ├── bin/                         # 核心执行脚本（下载、调度、校验）
 │   ├── config.xml                   # KUAL 插件配置文件
 │   └── menu.json                    # KUAL 面板菜单定义
-├── docs/previews/                   # 14 套版面预览图
+├── docs/previews/                   # 8 套版面预览图
 └── LICENSE                          # 开源许可证 (MIT)
 ```
 
@@ -145,7 +133,7 @@ docker compose up -d
 
 服务运行后，在浏览器中访问 `http://<your-server-ip>:3000/` 即可打开**配置面板 UI**。选择机型、地区与模板后，保存档位并复制链接。默认横屏链接为 `/p/landscape/screensaver.png`，竖屏为 `/p/portrait/screensaver.png`。无状态链接 `/screensaver.png` 仅支持 6 套纯天气模板。RSS 新闻和倒数日需保存配置并使用档位链接。
 
-共 14 套版面，包括 6 套天气日历、双栏卡片 / Bento 矩阵 / 焦点看板三种横竖屏倒数日，以及横竖屏每日新闻（Beta）。新闻支持 RSS 和 Atom，默认每篇最多显示 4 行摘要。档位和可选 AI 摘要缓存保存在 Compose 文件旁的 `data/`。默认局域网免登录，请勿直接暴露公网。管理令牌、私网访问限制与 AI 服务配置见[服务端说明](daily-kindle-screensaver-server/README.md)。
+共 8 套版面，包括 6 套纯天气日历、1 套横屏倒数日双栏卡片和 1 套横屏每日新闻（Beta）。新闻支持 RSS 和 Atom，默认每篇最多显示 4 行摘要。档位和可选 AI 摘要缓存保存在 Compose 文件旁的 `data/`。默认局域网免登录，请勿直接暴露公网。管理令牌、私网访问限制与 AI 服务配置见[服务端说明](daily-kindle-screensaver-server/README.md)。
 
 
 ---

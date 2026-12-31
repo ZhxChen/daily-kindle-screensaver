@@ -18,14 +18,14 @@
 | 内容 | 横屏 | 竖屏 |
 |---|---|---|
 | 天气日历 | `classic` 经典、`tearoff` 单向历、`swiss` 大字报、`dashboard` 仪表盘、`inkserif` 宋韵 | `portrait` |
-| 每日新闻（Beta） | `weather-news` | `weather-news-portrait` |
-| 倒数日 · Bento 矩阵 | `weather-countdown-bento` | `weather-countdown-bento-portrait` |
-| 倒数日 · 焦点看板 | `weather-countdown-focus` | `weather-countdown-focus-portrait` |
-| 倒数日 · 双栏卡片 | `weather-countdown` | `weather-countdown-portrait` |
+| 每日新闻（Beta） | `weather-news` | — |
+| 倒数日 · 双栏卡片 | `weather-countdown` | — |
 
 请求指定模板时，服务端按方向排列长短边并等比缩放。横屏 PNG 默认旋转 270°，竖屏和预览无需旋转。旧链接不带 `template` 时沿用经典版面和原尺寸规则。无状态链接 `/screensaver.png` 和 `/preview.svg` 仅支持上表「天气日历」中的 6 套纯天气模板。指定新闻或倒数日模板会返回 HTTP 400，请保存配置并使用档位链接。
 
 ### 档位与数据目录
+
+升级前请先备份 `profiles.json`，并在旧版面板中将倒数日和新闻档位切换到上表保留的横屏版面。如果任一档位使用已移除的模板，启动时整份档位文件会被备份，服务将恢复默认档位。
 
 首次启动在 `DATA_DIR`（默认 `./data`）创建 `profiles.json`，含 `landscape`、`portrait`。两份 Compose 都挂载 `./data:/app/data`，相对路径以各自的 Compose 文件为准。请确保服务进程能写入目录。同一目录仅供单个实例使用。配置在同目录写临时文件后原子替换，损坏内容会备份为 `profiles.json.bak-*` 后恢复默认值。保存时递增版本并清除该档位图片缓存，跨本地午夜不复用旧图。
 
@@ -43,8 +43,8 @@
 
 ```json
 {
-  "orientation": "portrait",
-  "template": "weather-countdown-portrait",
+  "orientation": "landscape",
+  "template": "weather-countdown",
   "width": 1680, "height": 1264,
   "locationId": "101210910", "displayTag": "3", "night": "auto",
   "countdowns": [

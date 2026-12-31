@@ -48,11 +48,11 @@ after(async () => {
   rmSync(dir, { recursive: true });
 });
 
-test('all fourteen layouts produce valid XML, Kindle grayscale PNG and upright 800×600 previews', async () => {
+test('all eight layouts produce valid XML, Kindle grayscale PNG and upright 800×600 previews', async () => {
   const { templates, statelessTemplates } = await list();
   const weather = ['classic', 'tearoff', 'swiss', 'dashboard', 'inkserif', 'portrait'];
   assert.deepEqual(statelessTemplates.sort(), weather.sort());
-  assert.equal(Object.keys(templates).length, 14);
+  assert.equal(Object.keys(templates).length, 8);
   for (const [id, orientation] of Object.entries(templates)) {
     const saved = !weather.includes(id);
     const prefix = saved ? '/p/layout' : '';
@@ -92,6 +92,21 @@ test('all fourteen layouts produce valid XML, Kindle grayscale PNG and upright 8
   assert.match(long.body, /clipPath/);
   assert.match(long.body, /…/);
   assert.equal(XMLValidator.validate(long.body), true);
+});
+
+test('removed layouts are rejected for profiles, drafts and stateless images', async () => {
+  const removed = [
+    'countdown-focus', 'countdown-bento', 'countdown-portrait',
+    'countdown-focus-portrait', 'countdown-bento-portrait', 'news-portrait',
+  ];
+  for (const name of removed) {
+    const template = 'weather-' + name;
+    const orientation = template.endsWith('-portrait') ? 'portrait' : 'landscape';
+    const draft = { ...defaults('weather-countdown'), template, orientation };
+    assert.equal((await request('/api/profiles/removed', 'PUT', draft)).statusCode, 400, template);
+    assert.equal((await request('/api/preview.svg', 'POST', draft)).statusCode, 400, template);
+    assert.equal((await request('/screensaver.png?template=' + template)).statusCode, 400, template);
+  }
 });
 
 test('atomic profile round trip, corruption backup, schema limits and default preservation', () => {
@@ -249,7 +264,7 @@ test('all 14 panel presets have upright and rotated grayscale output for every d
 });
 
 test('draft uses the requested city bits, local countdown, and safe XML escaping', async () => {
-  const p = defaults('weather-countdown-portrait');
+  const p = defaults('weather-countdown');
   p.locationId = '101210910';
   p.displayTag = 'C';
   p.countdowns = [{ title:'读书 & 旅行', targetDate:'2000-01-01', repeat:'countup', pinned:true }];
@@ -299,23 +314,21 @@ test('countdown cards handle zero to three events, pinned, yearly, countup and o
     { title:'年末', targetDate:'2000-12-31', repeat:'yearly', pinned:false },
     { title:'今天', targetDate:localDay(new Date()), repeat:'none', pinned:false },
   ];
-  for (const id of Object.keys((await list()).templates).filter(id => id.startsWith('weather-countdown'))) {
-    const p = defaults(id);
-    for (let n = 0; n <= 3; n++) {
-      p.countdowns = events.slice(0, n);
-      p.night = n % 2 ? 'on' : 'off';
-      const {body} = await request('/api/preview.svg?mock=1','POST',p);
-      validSvg(body);
-      assert.equal((body.match(/<clipPath id="event/g) || []).length, n);
-      if (!n) assert.match(body, /暂无倒数日/);
-      else {
-        assert.match(body, /置顶/);
-        assert.match(body, /持续记录中/);
-        assert.match(body, /纪念 &amp; 日/);
-        assert.match(body, /…/);
-      }
-      if (n === 3) assert.match(body, /剩余 0 天/);
+  const p = defaults('weather-countdown');
+  for (let n = 0; n <= 3; n++) {
+    p.countdowns = events.slice(0, n);
+    p.night = n % 2 ? 'on' : 'off';
+    const {body} = await request('/api/preview.svg?mock=1','POST',p);
+    validSvg(body);
+    assert.equal((body.match(/<clipPath id="event/g) || []).length, n);
+    if (!n) assert.match(body, /暂无倒数日/);
+    else {
+      assert.match(body, /置顶/);
+      assert.match(body, /持续记录中/);
+      assert.match(body, /纪念 &amp; 日/);
+      assert.match(body, /…/);
     }
+    if (n === 3) assert.match(body, /剩余 0 天/);
   }
 });
 
@@ -328,26 +341,24 @@ test('news uses actual article count, fills the last row and respects summary li
     title:i === 1 ? '短标题' : '新闻 & 长标题'.repeat(50), summary:'摘'.repeat(500), publishedAt:'08:52',
     tag:'栏目'.repeat(10), link:'', guid:'',
   }));
-  for (const id of ['weather-news','weather-news-portrait']) {
-    const p = defaults(id);
-    for (let n = 0; n <= 5; n++) for (const lines of [0,4,6]) {
-      p.news.limit = n < 3 ? 5 : n;
-      p.news.summaryLines = lines;
-      p.night = lines === 4 ? 'on' : 'off';
-      const svg = layout(weather,calendar,p,n < 3 ? articles.slice(0,n) : articles);
-      validSvg(svg);
-      if (!n) assert.match(svg,/暂无新闻/);
-      const cards = [...svg.matchAll(/<clipPath id="story\d"><rect [^>]* width="(\d+)"[\s\S]*?<\/g>/g)];
-      assert.equal(cards.length,n);
-      cards.forEach(([card,width],i) => {
-        assert.match(card,/08:52/);
-        const full = !i || n === 2 || (n === 4 && i === 3);
-        assert.equal(Number(width) > 800,full);
-        const actual = (card.match(/>摘/g) || []).length;
-        assert.ok(lines ? actual >= 2 && actual <= lines : actual === 0);
-        if (n === 3 && i) assert.equal(actual,lines);
-      });
-    }
+  const p = defaults('weather-news');
+  for (let n = 0; n <= 5; n++) for (const lines of [0,4,6]) {
+    p.news.limit = n < 3 ? 5 : n;
+    p.news.summaryLines = lines;
+    p.night = lines === 4 ? 'on' : 'off';
+    const svg = layout(weather,calendar,p,n < 3 ? articles.slice(0,n) : articles);
+    validSvg(svg);
+    if (!n) assert.match(svg,/暂无新闻/);
+    const cards = [...svg.matchAll(/<clipPath id="story\d"><rect [^>]* width="(\d+)"[\s\S]*?<\/g>/g)];
+    assert.equal(cards.length,n);
+    cards.forEach(([card,width],i) => {
+      assert.match(card,/08:52/);
+      const full = !i || n === 2 || (n === 4 && i === 3);
+      assert.equal(Number(width) > 800,full);
+      const actual = (card.match(/>摘/g) || []).length;
+      assert.ok(lines ? actual >= 2 && actual <= lines : actual === 0);
+      if (n === 3 && i) assert.equal(actual,lines);
+    });
   }
 });
 
@@ -357,7 +368,7 @@ test('panel script parses and names all layouts and summary choices', async () =
   const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
   execFileSync(process.execPath,['--check'],{input:script});
   assert.match(html,/RSS 新闻源 \(Beta\)/);
-  assert.equal(script.match(/每日新闻 \[Beta\]/g).length,2);
+  assert.equal(script.match(/每日新闻 \[Beta\]/g).length,1);
   const names = script.match(/const names = \{[^}]+\}/)[0];
   for (const id of Object.keys((await list()).templates)) assert.ok(names.includes(id + (id.includes('-') ? "':" : ':')));
   const select = html.match(/<select id="summaryLines">([\s\S]*?)<\/select>/)[1];

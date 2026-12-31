@@ -182,7 +182,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       const weather = await labeledWeather(params, saved?.locationId);
       const calendar = buildCalendarData(now, appConfig.render.timezone);
       let articles: Article[] = [];
-      if (p.template.startsWith('weather-news')) {
+      if (p.template === 'weather-news') {
         articles = params.mock ? mockNews(p, long) :
           await summaries.apply(await news.read(p.news), p.news.aiSummary && p.news.summaryLines > 0);
       }
@@ -224,7 +224,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
         try { p = validate({ ...req.body as object, configVersion: 1 }); }
         catch { return reply.code(400).send({ error: '请检查档位、倒数日与 RSS 参数' }); }
         // A live draft with user-supplied feeds can perform the same requests as /api/rss/test.
-        if (!mock && p.template.startsWith('weather-news') && p.news.feeds.some(f => f.enabled !== false)
+        if (!mock && p.template === 'weather-news' && p.news.feeds.some(f => f.enabled !== false)
             && !authorized(req)) return reply.code(401).send({ error: '管理令牌无效' });
         return respond(reply, { mock, norotate: true }, png, p, '', true, req.query.long === '1');
       });

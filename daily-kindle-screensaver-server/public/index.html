@@ -405,10 +405,8 @@ function regionParts() {
   return { provZh, provEn, cityZh, cityEn, distZh, distEn, distId: distId[districtSel.value] || "" };
 }
 const names = { classic:'经典均衡', tearoff:'极简单向历', swiss:'极简大字报', dashboard:'气象仪表盘',
-  inkserif:'中式宋韵', portrait:'桌面日历', 'weather-news':'每日新闻 [Beta]', 'weather-news-portrait':'每日新闻 [Beta]',
-  'weather-countdown':'倒数日（双栏卡片）', 'weather-countdown-portrait':'倒数日（双栏卡片）',
-  'weather-countdown-bento':'倒数日（Bento 矩阵）', 'weather-countdown-bento-portrait':'倒数日（Bento 矩阵）',
-  'weather-countdown-focus':'倒数日（焦点看板）', 'weather-countdown-focus-portrait':'倒数日（焦点看板）' };
+  inkserif:'中式宋韵', portrait:'桌面日历', 'weather-news':'每日新闻 [Beta]',
+  'weather-countdown':'倒数日（双栏卡片）' };
 let state, draft, timer, generation = 0, active, dirty = false;
 const status = message => $('status').textContent = message;
 const headers = () => ({'Content-Type':'application/json', ...($('token').value ? {Authorization:'Bearer '+$('token').value} : {})});
