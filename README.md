@@ -1,8 +1,70 @@
 # Kindle 动态天气日历屏保
 
-这是一个为越狱（Jailbroken）Kindle 设备设计的锁屏壁纸自动更新系统。系统会自动定时唤醒 Kindle，从自定义的后端服务器拉取最新的 PNG 壁纸（包含今日天气、未来天气预报、农历日期、中国传统二十四节气等信息），并无缝替换 Kindle 系统内置的锁屏图片。
+已越狱的 Kindle 可定时唤醒，从自建服务端下载最新的 PNG 图片并自动更新锁屏。14 套横屏和竖屏版面可展示天气预报、农历与节气，还可加入自定义倒数日，或通过 RSS/Atom 订阅每日新闻（Beta），按需开启 AI 摘要。
 
-![配置面板预览](docs/config-panel-preview.png)
+> 提示：左右滑动下方画廊预览各主题效果，点击图片可查看清晰大图。
+
+<table>
+  <tr>
+    <td align="center"><a href="docs/previews/classic.png"><img src="docs/previews/classic.png" width="360" alt="经典预览" /></a><br/><strong>经典</strong><br/><code>classic</code></td>
+    <td align="center"><a href="docs/previews/tearoff.png"><img src="docs/previews/tearoff.png" width="360" alt="单向历预览" /></a><br/><strong>单向历</strong><br/><code>tearoff</code></td>
+    <td align="center"><a href="docs/previews/swiss.png"><img src="docs/previews/swiss.png" width="360" alt="大字报预览" /></a><br/><strong>大字报</strong><br/><code>swiss</code></td>
+    <td align="center"><a href="docs/previews/dashboard.png"><img src="docs/previews/dashboard.png" width="360" alt="仪表盘预览" /></a><br/><strong>仪表盘</strong><br/><code>dashboard</code></td>
+    <td align="center"><a href="docs/previews/inkserif.png"><img src="docs/previews/inkserif.png" width="360" alt="宋韵预览" /></a><br/><strong>宋韵</strong><br/><code>inkserif</code></td>
+    <td align="center"><a href="docs/previews/weather-countdown.png"><img src="docs/previews/weather-countdown.png" width="360" alt="倒数日 · 双栏卡片预览" /></a><br/><strong>倒数日 · 双栏卡片</strong><br/><code>weather-countdown</code></td>
+    <td align="center"><a href="docs/previews/weather-countdown-bento.png"><img src="docs/previews/weather-countdown-bento.png" width="360" alt="倒数日 · Bento 矩阵预览" /></a><br/><strong>倒数日 · Bento 矩阵</strong><br/><code>weather-countdown-bento</code></td>
+    <td align="center"><a href="docs/previews/weather-countdown-focus.png"><img src="docs/previews/weather-countdown-focus.png" width="360" alt="倒数日 · 焦点看板预览" /></a><br/><strong>倒数日 · 焦点看板</strong><br/><code>weather-countdown-focus</code></td>
+    <td align="center"><a href="docs/previews/weather-news.png"><img src="docs/previews/weather-news.png" width="360" alt="每日新闻预览" /></a><br/><strong>每日新闻</strong><br/><code>weather-news</code></td>
+  </tr>
+</table>
+
+<details>
+<summary>展开查看全部 14 套横屏 / 竖屏版面完整对照</summary>
+
+### 纯天气日历（6 套）
+
+<table>
+  <tr>
+    <td align="center"><a href="docs/previews/classic.png"><img src="docs/previews/classic.png" width="360" alt="经典预览" /></a><br/><strong>经典</strong><br/><code>classic</code></td>
+    <td align="center"><a href="docs/previews/tearoff.png"><img src="docs/previews/tearoff.png" width="360" alt="单向历预览" /></a><br/><strong>单向历</strong><br/><code>tearoff</code></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/previews/swiss.png"><img src="docs/previews/swiss.png" width="360" alt="大字报预览" /></a><br/><strong>大字报</strong><br/><code>swiss</code></td>
+    <td align="center"><a href="docs/previews/dashboard.png"><img src="docs/previews/dashboard.png" width="360" alt="仪表盘预览" /></a><br/><strong>仪表盘</strong><br/><code>dashboard</code></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/previews/inkserif.png"><img src="docs/previews/inkserif.png" width="360" alt="宋韵预览" /></a><br/><strong>宋韵</strong><br/><code>inkserif</code></td>
+    <td align="center"><a href="docs/previews/portrait.png"><img src="docs/previews/portrait.png" width="260" alt="竖屏天气日历预览" /></a><br/><strong>竖屏天气日历</strong><br/><code>portrait</code></td>
+  </tr>
+</table>
+
+### 倒数日（6 套）
+
+<table>
+  <tr>
+    <td align="center"><a href="docs/previews/weather-countdown.png"><img src="docs/previews/weather-countdown.png" width="360" alt="倒数日 · 双栏卡片预览" /></a><br/><strong>倒数日 · 双栏卡片</strong><br/><code>weather-countdown</code></td>
+    <td align="center"><a href="docs/previews/weather-countdown-portrait.png"><img src="docs/previews/weather-countdown-portrait.png" width="260" alt="倒数日 · 双栏卡片竖屏预览" /></a><br/><strong>倒数日 · 双栏卡片竖屏</strong><br/><code>weather-countdown-portrait</code></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/previews/weather-countdown-bento.png"><img src="docs/previews/weather-countdown-bento.png" width="360" alt="倒数日 · Bento 矩阵预览" /></a><br/><strong>倒数日 · Bento 矩阵</strong><br/><code>weather-countdown-bento</code></td>
+    <td align="center"><a href="docs/previews/weather-countdown-bento-portrait.png"><img src="docs/previews/weather-countdown-bento-portrait.png" width="260" alt="倒数日 · Bento 矩阵竖屏预览" /></a><br/><strong>倒数日 · Bento 矩阵竖屏</strong><br/><code>weather-countdown-bento-portrait</code></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/previews/weather-countdown-focus.png"><img src="docs/previews/weather-countdown-focus.png" width="360" alt="倒数日 · 焦点看板预览" /></a><br/><strong>倒数日 · 焦点看板</strong><br/><code>weather-countdown-focus</code></td>
+    <td align="center"><a href="docs/previews/weather-countdown-focus-portrait.png"><img src="docs/previews/weather-countdown-focus-portrait.png" width="260" alt="倒数日 · 焦点看板竖屏预览" /></a><br/><strong>倒数日 · 焦点看板竖屏</strong><br/><code>weather-countdown-focus-portrait</code></td>
+  </tr>
+</table>
+
+### 每日新闻 Beta（2 套）
+
+<table>
+  <tr>
+    <td align="center"><a href="docs/previews/weather-news.png"><img src="docs/previews/weather-news.png" width="360" alt="每日新闻预览" /></a><br/><strong>每日新闻</strong><br/><code>weather-news</code></td>
+    <td align="center"><a href="docs/previews/weather-news-portrait.png"><img src="docs/previews/weather-news-portrait.png" width="260" alt="每日新闻竖屏预览" /></a><br/><strong>每日新闻竖屏</strong><br/><code>weather-news-portrait</code></td>
+  </tr>
+</table>
+
+</details>
 
 ---
 
@@ -24,6 +86,7 @@
 │   ├── bin/                         # 核心执行脚本（下载、调度、校验）
 │   ├── config.xml                   # KUAL 插件配置文件
 │   └── menu.json                    # KUAL 面板菜单定义
+├── docs/previews/                   # 14 套版面预览图
 └── LICENSE                          # 开源许可证 (MIT)
 ```
 
@@ -59,6 +122,13 @@ services:
       - QWEATHER_API_KEY=YOUR_QWEATHER_API_KEY
       - QWEATHER_API_HOST=YOUR_QWEATHER_API_HOST
       - TZ=Asia/Shanghai
+      - DATA_DIR=/app/data
+      # - ADMIN_TOKEN=${ADMIN_TOKEN}
+      # - RSS_BLOCK_PRIVATE_IP=true
+      # - OPENAI_API_KEY=${OPENAI_API_KEY}
+      # - OPENAI_BASE_URL=https://api.openai.com/v1
+      # - OPENAI_MODEL=gpt-4o-mini
+      # - OPENAI_TIMEOUT_MS=8000
     volumes:
       - ./data:/app/data
     restart: unless-stopped

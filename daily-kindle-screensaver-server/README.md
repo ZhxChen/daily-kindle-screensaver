@@ -31,7 +31,7 @@
 
 | 请求 | 说明 |
 |---|---|
-| `GET /api/profiles` | 返回 `profiles`、模板方向表 `templates` 及 `aiConfigured`、`adminAuthEnabled` |
+| `GET /api/profiles` | 返回 `profiles`、模板方向表 `templates`、无状态模板列表 `statelessTemplates` 及 `aiConfigured`、`adminAuthEnabled` |
 | `PUT /api/profiles/:profile` | 提交完整档位 JSON，创建或替换，版本由服务端生成 |
 | `DELETE /api/profiles/:profile` | 删除档位，默认档位至少保留一个 |
 | `GET /p/:profile/screensaver.png` | Kindle 图片，支持 `mock=1` 与 `norotate=1` |
@@ -52,7 +52,7 @@
   ],
   "news": {
     "feeds": [{"tag": "阅读", "url": "https://example.org/feed", "enabled": false}],
-    "limit": 5, "summaryLines": 2, "cacheTtlMinutes": 120, "aiSummary": false
+    "limit": 5, "summaryLines": 4, "cacheTtlMinutes": 120, "aiSummary": false
   }
 }
 ```
@@ -78,7 +78,7 @@
 
 | 参数名 | 示例值 | 说明 |
 |---|---|---|
-| `template` | `swiss` | 使用上表中的模板名，默认 `classic` |
+| `template` | `swiss` | 仅支持 6 套纯天气模板，默认 `classic`；传入新闻或倒数日模板返回 HTTP 400 |
 | `width` | `1680` | 输出图像宽度 (范围: 400–2500) |
 | `height` | `1264` | 输出图像高度 (范围: 400–2500) |
 | `night` | `on` / `off` / `auto` / `22-06` | 深色/夜间模式控制。`auto` 会根据 API 获取的日出日落时间自动计算；`22-06` 为自定义 22 点到次日 6 点为夜间。 |
@@ -96,6 +96,13 @@
 
 主要配置项（可在本地 `.env` 或 `docker-compose.build.yml` 中配置）：
 
+- `DATA_DIR`：档位配置和 AI 摘要缓存目录，默认 `./data`，Compose 中为 `/app/data`
+- `ADMIN_TOKEN`：可选管理令牌，设置后写接口、RSS 测试及可访问外部地址的实时草稿预览需要 Bearer 认证
+- `RSS_BLOCK_PRIVATE_IP`：默认 `false`，设为 `true` 时阻止 RSS 请求及重定向访问私网地址
+- `OPENAI_API_KEY`：可选的 AI 摘要服务密钥，未设置时使用新闻源原摘要
+- `OPENAI_BASE_URL`：兼容 OpenAI 的 API 基础地址，默认 `https://api.openai.com/v1`
+- `OPENAI_MODEL`：摘要模型，默认 `gpt-4o-mini`
+- `OPENAI_TIMEOUT_MS`：摘要请求超时时间，默认 `8000` 毫秒
 - `PORT`：服务端监听端口，默认 `3000`
 - `HOST`：服务端绑定主机地址，默认 `0.0.0.0`
 - `TZ`：服务端时区，影响日历日期、「更新」时间与 `auto` 夜间模式。Docker 建议设为目标地区时区（例如 `Asia/Shanghai`）；本地未设置时使用操作系统时区
