@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
@@ -55,13 +56,13 @@ test('all eight layouts produce valid XML, Kindle grayscale PNG and upright 800Ã
   assert.equal(Object.keys(templates).length, 8);
   for (const [id, orientation] of Object.entries(templates)) {
     const saved = !weather.includes(id);
-    const prefix = saved ? '/p/layout' : '';
+    const prefix = saved ? '/p/default' : '';
     const query = saved ? '?mock=1' : '?mock=1&template=' + id;
     if (saved) {
       for (const path of ['/screensaver.png', '/preview.svg']) {
         assert.equal((await request(path + '?template=' + id)).statusCode, 400, path + ' ' + id);
       }
-      assert.equal((await request('/api/profiles/layout', 'PUT', defaults(id))).statusCode, 200, id);
+      assert.equal((await request('/api/profiles/default', 'PUT', defaults(id))).statusCode, 200, id);
     }
     const svg = await request(prefix + '/preview.svg' + query);
     assert.equal(svg.statusCode, 200);
@@ -78,7 +79,7 @@ test('all eight layouts produce valid XML, Kindle grayscale PNG and upright 800Ã
       let flags = extra;
       if (saved && extra.includes('width=')) {
         const small = { ...defaults(id), width: 600, height: 800 };
-        assert.equal((await request('/api/profiles/layout', 'PUT', small)).statusCode, 200, id);
+        assert.equal((await request('/api/profiles/default', 'PUT', small)).statusCode, 200, id);
         flags = '&norotate=1';
       }
       const r = await request(prefix + '/screensaver.png' + query + flags);
@@ -103,7 +104,7 @@ test('removed layouts are rejected for profiles, drafts and stateless images', a
     const template = 'weather-' + name;
     const orientation = template.endsWith('-portrait') ? 'portrait' : 'landscape';
     const draft = { ...defaults('weather-countdown'), template, orientation };
-    assert.equal((await request('/api/profiles/removed', 'PUT', draft)).statusCode, 400, template);
+    assert.equal((await request('/api/profiles/default', 'PUT', draft)).statusCode, 400, template);
     assert.equal((await request('/api/preview.svg', 'POST', draft)).statusCode, 400, template);
     assert.equal((await request('/screensaver.png?template=' + template)).statusCode, 400, template);
   }
@@ -112,16 +113,22 @@ test('removed layouts are rejected for profiles, drafts and stateless images', a
 test('atomic profile round trip, corruption backup, schema limits and default preservation', () => {
   const path = dir + '/store';
   const store = new Profiles(path);
-  assert.deepEqual(Object.keys(store.all), ['landscape','portrait']);
   const p = defaults('classic');
-  store.change('desk', p);
-  assert.equal(new Profiles(path).get('desk').configVersion, 1);
+  assert.deepEqual(store.all, { default: p });
+  assert.deepEqual(JSON.parse(readFileSync(store.file, 'utf8')), store.all);
+  store.change('default', p);
+  assert.equal(new Profiles(path).get('default').configVersion, 2);
+  const saved = { ...defaults('portrait'), configVersion: 7 };
+  for (const old of [{landscape: saved}, {portrait: saved}, {desk: saved},
+    {portrait: p, landscape: saved}, {landscape: p, default: saved}]) {
+    writeFileSync(store.file, JSON.stringify(old));
+    assert.deepEqual(new Profiles(path).all, { default: saved });
+    assert.deepEqual(JSON.parse(readFileSync(store.file, 'utf8')), { default: saved });
+  }
   assert.deepEqual(readdirSync(path), ['profiles.json']);
-  store.change('portrait');
-  assert.throws(() => store.change('landscape'));
-  for (const raw of ['{bad', '{"landscape":{}}']) {
+  for (const raw of ['{bad', '{"landscape":{}}', JSON.stringify({default: {...p, template: 'news-portrait'}})]) {
     writeFileSync(store.file, raw);
-    assert.equal(new Profiles(path).get('portrait').template, 'portrait');
+    assert.deepEqual(new Profiles(path).all, { default: p });
     assert.ok(readdirSync(path).some(file=>file.includes('.bak-') && readFileSync(path+'/'+file,'utf8')===raw));
   }
   for (const bad of [{limit:6},{summaryLines:7},{summaryLines:-1},{summaryLines:1.5},{cacheTtlMinutes:59},{feeds:Array(4).fill({url:base})},
@@ -130,13 +137,19 @@ test('atomic profile round trip, corruption backup, schema limits and default pr
 });
 
 test('profile and legacy routes, save invalidates cached image, draft stays isolated, token protects writes', async () => {
-  const path = '/api/profiles/desk';
+  const path = '/api/profiles/default';
   const p = defaults('classic');
-  assert.equal((await request(path,'PUT',p)).json().configVersion,1);
-  const png = () => request('/p/desk/screensaver.png?mock=1');
+  const { profiles } = await list();
+  assert.deepEqual(Object.keys(profiles), ['default']);
+  const version = profiles.default.configVersion;
+  assert.equal((await request('/api/profiles/landscape','PUT',p)).statusCode,400);
+  assert.equal((await request('/p/landscape/screensaver.png')).statusCode,404);
+  assert.equal((await request('/p/portrait/preview.svg')).statusCode,404);
+  assert.equal((await request(path,'PUT',p)).json().configVersion,version + 1);
+  const png = () => request('/p/default/screensaver.png?mock=1');
   const first = await png();
   assert.equal(first.statusCode,200);
-  assert.equal((await request('/p/desk/preview.svg?mock=1')).statusCode,200);
+  assert.equal((await request('/p/default/preview.svg?mock=1')).statusCode,200);
   const draft = await request('/api/preview.png?mock=1','POST',{...p,width:800,height:600});
   assert.equal((await sharp(draft.rawPayload).metadata()).width,800);
   assert.deepEqual((await png()).rawPayload,first.rawPayload);
@@ -147,18 +160,18 @@ test('profile and legacy routes, save invalidates cached image, draft stays isol
   assert.equal((await request('/api/rss/test','POST',{url:base})).statusCode,401);
   const headers={authorization:'Bearer secret-token'};
   const updated = await request(path,'PUT',{...p,night:'on',OPENAI_API_KEY:'test-key'},headers);
-  assert.equal(updated.json().configVersion,2);
+  assert.equal(updated.json().configVersion,version + 2);
   assert.notDeepEqual((await png()).rawPayload,first.rawPayload);
   assert.doesNotMatch(JSON.stringify(await list())+readFileSync(dir+'/profiles.json','utf8'),/test-key|secret-token/);
-  assert.equal((await request(path,'DELETE',undefined,headers)).statusCode,200);
-  assert.equal((await png()).statusCode,404);
+  assert.equal((await request(path,'DELETE',undefined,headers)).statusCode,400);
+  assert.equal((await png()).statusCode,200);
   process.env.ADMIN_TOKEN=process.env.OPENAI_API_KEY='';
 });
 
 test('local midnight, leap day, pinned top three, expired visibility and image key isolation', () => {
   const before=new Date('2026-02-28T15:59:59Z'), now=new Date('2026-02-28T16:00:00Z');
   assert.equal(localDay(now),'2026-03-01');
-  const key=(d,v)=>imageKey('desk',v,{},d);
+  const key=(d,v)=>imageKey('default',v,{},d);
   assert.notEqual(key(before,1),key(now,1));
   assert.notEqual(key(now,1),key(now,2));
   const cd=(targetDate,repeat='none',pinned=false)=>({targetDate,repeat,pinned,title:'æµ‹è¯•'});
@@ -286,8 +299,8 @@ test('all summary settings persist, including older one- and two-line profiles',
   assert.equal(p.news.summaryLines, 4);
   for (let i = 0; i <= 6; i++) {
     p.news.summaryLines = i;
-    store.change('brief', p);
-    assert.equal(new Profiles(path).get('brief').news.summaryLines, i);
+    store.change('default', p);
+    assert.equal(new Profiles(path).get('default').news.summaryLines, i);
   }
 });
 
@@ -373,4 +386,14 @@ test('panel script parses and names all layouts and summary choices', async () =
   for (const id of Object.keys((await list()).templates)) assert.ok(names.includes(id + (id.includes('-') ? "':" : ':')));
   const select = html.match(/<select id="summaryLines">([\s\S]*?)<\/select>/)[1];
   for (let i=0; i<=6; i++) assert.ok(select.includes('value="'+i+'"'));
+});
+
+test('workbench uses a single saved configuration and valid inline JavaScript', () => {
+  const html = readFileSync('public/index.html', 'utf8');
+  assert.doesNotMatch(html, /id="(?:profile|new|remove)"/);
+  assert.ok(html.includes('/p/default/screensaver.png'));
+  assert.ok(html.includes('/api/profiles/default'));
+  const script = html.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(script);
+  execFileSync(process.execPath, ['--check'], { input: script[1] });
 });

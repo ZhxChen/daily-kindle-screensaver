@@ -131,9 +131,9 @@ docker compose up -d
 服务启动后将监听 `3000` 端口。
 
 
-服务运行后，在浏览器中访问 `http://<your-server-ip>:3000/` 即可打开**配置面板 UI**。选择机型、地区与模板后，保存档位并复制链接。默认横屏链接为 `/p/landscape/screensaver.png`，竖屏为 `/p/portrait/screensaver.png`。无状态链接 `/screensaver.png` 仅支持 6 套纯天气模板。RSS 新闻和倒数日需保存配置并使用档位链接。
+服务运行后，在浏览器中访问 `http://<your-server-ip>:3000/` 即可打开**配置面板 UI**。选择机型、地区与模板后，保存配置并复制链接。横竖屏共用托管链接 `/p/default/screensaver.png`。无状态链接 `/screensaver.png` 仅支持 6 套纯天气模板。RSS 新闻和倒数日需保存配置并使用托管链接。
 
-共 8 套版面，包括 6 套纯天气日历、1 套横屏倒数日双栏卡片和 1 套横屏每日新闻（Beta）。新闻支持 RSS 和 Atom，默认每篇最多显示 4 行摘要。档位和可选 AI 摘要缓存保存在 Compose 文件旁的 `data/`。默认局域网免登录，请勿直接暴露公网。管理令牌、私网访问限制与 AI 服务配置见[服务端说明](daily-kindle-screensaver-server/README.md)。
+共 8 套版面，包括 6 套纯天气日历、1 套横屏倒数日双栏卡片和 1 套横屏每日新闻（Beta）。新闻支持 RSS 和 Atom，默认每篇最多显示 4 行摘要。配置和可选 AI 摘要缓存保存在 Compose 文件旁的 `data/`。默认局域网免登录，请勿直接暴露公网。管理令牌、私网访问限制与 AI 服务配置见[服务端说明](daily-kindle-screensaver-server/README.md)。
 
 
 ---
@@ -144,7 +144,7 @@ docker compose up -d
    ```text
    /mnt/us/extensions/daily-kindle-screensaver-client/
    ```
-2. 在浏览器中打开服务端的配置面板（`http://<your-server-ip>:3000/`），在面板中配置好城市、宽度、高度等参数并生成满意的预览图后，**保存档位并点击“复制”**，即可获得一键生成的专属壁纸 URL。
+2. 在浏览器中打开服务端的配置面板（`http://<your-server-ip>:3000/`），在面板中配置好城市、宽度、高度等参数并生成满意的预览图后，**保存配置并点击“复制”**，即可获得一键生成的专属壁纸 URL。
 3. 编辑 Kindle 上的 `bin/config.sh`（请确保使用支持 Unix 换行符的编辑器，如 VS Code、Vim 等）：
    - `IMAGE_URI`：直接粘贴刚才从网页端复制的一键生成 URL。
    - `UPDATE_TIMES`：设置每天的固定更新时间，例如 `06:00 08:00 10:00 14:00 18:00 22:00`。

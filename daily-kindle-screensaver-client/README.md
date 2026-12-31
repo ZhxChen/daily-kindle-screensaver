@@ -54,7 +54,7 @@ Open and edit `bin/config.sh` in a plain text editor (ensure it supports **Unix 
 
 | Variable | Default Value | Description |
 | :--- | :--- | :--- |
-| `IMAGE_URI` | `""` | **(Required)** The full URL to your dashboard PNG image. Use a saved profile URL (recommended), e.g. `http://server:3000/p/landscape/screensaver.png`. For stateless requests, set the output resolution via `width`/`height` query params (e.g. `http://server:3000/screensaver.png?width=758&height=1024`). |
+| `IMAGE_URI` | `""` | **(Required)** The full URL to your dashboard PNG image. Use the saved configuration URL (recommended), e.g. `http://server:3000/p/default/screensaver.png`. For stateless requests, set the output resolution via `width`/`height` query params (e.g. `http://server:3000/screensaver.png?width=758&height=1024`). |
 | `REDIRECT_SCREENSAVER_DIR` | `/mnt/us/extensions/daily-kindle-screensaver-client/screensavers` | The directory where downloaded screensaver images are stored. |
 | `SCREENSAVER_FILENAME` | `bg_ss00.png` | The filename for the downloaded screensaver image. Kindle expects `bg_ssXX.png` format. |
 | `DEFAULTINTERVAL` | `300` | Fallback update interval in **minutes** when `UPDATE_TIMES` has no valid entry. |

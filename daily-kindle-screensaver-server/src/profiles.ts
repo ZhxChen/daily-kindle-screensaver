@@ -61,7 +61,7 @@ export function validate(input: unknown): Profile {
       !Array.isArray(n.feeds) || n.feeds.length > 3 ||
       !integer(n.limit, 3, 5) || !integer(n.summaryLines, 0, 6) ||
       !integer(n.cacheTtlMinutes, 60, 240) || typeof n.aiSummary !== 'boolean') {
-    throw new Error('档位参数无效');
+    throw new Error('配置参数无效');
   }
   // Rebuild from the allowlist so credentials and arbitrary fields cannot persist.
   const countdowns = p.countdowns.map(c => {
@@ -97,18 +97,19 @@ export function atomicWrite(file: string, value: unknown) {
 
 export class Profiles {
   readonly file: string;
-  private data: Record<string, Profile> = { landscape: defaults('classic'), portrait: defaults('portrait') };
+  private data = { default: defaults('classic') };
 
   constructor(dir: string) {
     this.file = join(dir, 'profiles.json');
     try {
       const raw = JSON.parse(readFileSync(this.file, 'utf8'));
-      if (!raw.landscape && !raw.portrait) throw new Error('Missing default');
-      this.data = Object.fromEntries(Object.entries(raw).map(([name, p]) => {
-        if (!validName(name)) throw new Error('Invalid name');
-        return [name, validate(p)];
-      }));
-      return;
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid profiles');
+      const names = Object.keys(raw);
+      if (!names.length || !names.every(validName)) throw new Error('Invalid profile names');
+      const saved = new Map(names.map(name => [name, validate(raw[name])]));
+      this.data = { default: saved.get('default') ?? saved.get('landscape') ??
+        saved.get('portrait') ?? saved.get(names[0])! };
+      if (names.length === 1 && names[0] === 'default') return;
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code;
       if (code && code !== 'ENOENT') throw err;
@@ -118,20 +119,13 @@ export class Profiles {
   }
 
   get all() { return this.data; }
-  get(name: string) { return validName(name) ? this.data[name] : undefined; }
+  get(name: string) { return name === 'default' ? this.data.default : undefined; }
 
-  change(name: string, input?: unknown) {
-    if (!validName(name)) throw new Error('档位名无效');
-    const next = { ...this.data };
-    if (input === undefined) {
-      if (!next[name]) throw new Error('档位不存在');
-      delete next[name];
-      if (!next.landscape && !next.portrait) throw new Error('请保留至少一个默认档位');
-    } else {
-      next[name] = validate({ ...input as object, configVersion: (next[name]?.configVersion ?? 0) + 1 });
-    }
-    atomicWrite(this.file, next);
-    this.data = next;
-    return next[name];
+  change(name: string, input: unknown) {
+    if (name !== 'default') throw new Error('仅支持 default 配置');
+    const profile = validate({ ...input as object, configVersion: this.data.default.configVersion + 1 });
+    atomicWrite(this.file, { default: profile });
+    this.data = { default: profile };
+    return profile;
   }
 }

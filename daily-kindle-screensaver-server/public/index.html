@@ -175,8 +175,6 @@
 <header class="hero">
   <h1>屏保工作台</h1>
   <div class="bar">
-    <select id="profile" aria-label="当前档位"></select>
-    <button id="new">新建档位</button><button id="remove">删除</button>
     <button id="json">查看 profiles.json</button>
     <input hidden id="token" type="password" autocomplete="off" placeholder="管理令牌">
     <button id="save" class="btn-primary">保存并刷新缓存</button>
@@ -277,7 +275,7 @@
 
   <!-- Full width: URL output -->
   <section class="url-card full">
-    <div class="url-title">Kindle 图片链接 <select id="mode"><option value="new">档位链接</option><option value="old">无状态链接</option></select></div>
+    <div class="url-title">Kindle 图片链接 <select id="mode"><option value="new">托管链接</option><option value="old">无状态链接</option></select></div>
     <div class="url-sub">复制此地址填入 Kindle 端 <code>config.sh</code> 的 <code>IMAGE_URI</code>。</div>
     <div class="url-row">
       <div class="url-box" id="urlBox"></div>
@@ -407,7 +405,7 @@ function regionParts() {
 const names = { classic:'经典均衡', tearoff:'极简单向历', swiss:'极简大字报', dashboard:'气象仪表盘',
   inkserif:'中式宋韵', portrait:'桌面日历', 'weather-news':'每日新闻 [Beta]',
   'weather-countdown':'倒数日（双栏卡片）' };
-let state, draft, timer, generation = 0, active, dirty = false;
+let state, draft, timer, generation = 0;
 const status = message => $('status').textContent = message;
 const headers = () => ({'Content-Type':'application/json', ...($('token').value ? {Authorization:'Bearer '+$('token').value} : {})});
 async function api(url, method='GET', payload) {
@@ -436,14 +434,13 @@ function sync() {
   if (requiresProfile) mode.value = 'new';
   const legacy = mode.value === 'old';
   urlBox.textContent = BASE + (legacy ? '/screensaver.png?'+new URLSearchParams({width,height,locationId,displayTag,night,template})
-    : '/p/'+active+'/screensaver.png');
-  urlFoot.textContent = requiresProfile ? '倒数日与 RSS 新闻依赖服务端保存配置，仅支持档位链接。修改后请保存。' :
+    : '/p/default/screensaver.png');
+  urlFoot.textContent = requiresProfile ? '倒数日与 RSS 新闻依赖服务端保存配置，仅支持托管链接。修改后请保存。' :
     legacy ? '无状态链接仅携带基础设置。' :
-    '档位链接始终读取已保存版本。修改后请保存。';
+    '托管链接始终读取已保存版本。修改后请保存。';
 }
 function scheduleRefresh() {
   if (!draft) return;
-  dirty = true;
   status("草稿有未保存的修改");
   sync();
   generation++;
@@ -515,13 +512,9 @@ function rows(isFeed) {
   });
   $(isFeed?'addFeed':'addEvent').disabled = list.length >= (isFeed?3:10);
 }
-function choose(name, source) {
+function loadConfig() {
   clearTimeout(timer);
-  active = name;
-  draft = JSON.parse(JSON.stringify(source || state.profiles[name]));
-  $('profile').replaceChildren(...Object.keys(state.profiles).map(n=>new Option(n,n)));
-  if (source) $('profile').add(new Option(name+'（草稿）',name));
-  $('profile').value = name;
+  draft = JSON.parse(JSON.stringify(state.profiles.default));
   $('template').value = draft.template;
   const {width,height,locationId,news,night} = draft;
   const device = DEVICES.find(d=>d.w===width && d.h===height);
@@ -551,41 +544,24 @@ function choose(name, source) {
   for(const key of ['limit','summaryLines','cacheTtlMinutes']) $(key).value=news[key];
   $('aiSummary').checked=news.aiSummary;
   rows(false); rows(true);
-  dirty = !!source;
-  status(source?'新档位尚未保存':'已加载版本 '+draft.configVersion);
+  status('已加载版本 '+draft.configVersion);
   updatePreview();
 }
-const discard = () => !dirty || confirm('放弃当前未保存的修改？');
-$('profile').onchange = () => { if(discard()) choose($('profile').value); else $('profile').value=active; };
-$('new').onclick = () => {
-  const name = prompt('从当前设置新建档位，名称可用英文、数字、短横线、下划线');
-  if(!name) return;
-  if(!/^[a-zA-Z0-9][\w-]{0,47}$/.test(name) || name in state.profiles) return status('名称无效或已存在');
-  sync(); choose(name,draft);
-};
 $('json').onclick = () => {
   $('stored').textContent=JSON.stringify(state.profiles,null,2);
   $('dialog').showModal();
 };
-async function persist(method) {
-  if (method==='DELETE' && !state.profiles[active]) {
-    if (discard()) choose(Object.keys(state.profiles)[0]);
-    return;
-  }
-  if(method==='DELETE' && !confirm('确认删除档位 '+active+'？')) return;
+async function persist() {
   sync();
-  const name = active;
   $('save').disabled = true;
   try {
-    await api('/api/profiles/'+name,method,method==='PUT'?draft:undefined);
-    state = await api('/api/profiles');
-    choose(state.profiles[name]?name:Object.keys(state.profiles)[0]);
-    status(method==='PUT'?'已保存版本 '+draft.configVersion+'，图片缓存已刷新':'已删除');
+    state.profiles.default = await api('/api/profiles/default','PUT',draft);
+    loadConfig();
+    status('已保存版本 '+draft.configVersion+'，图片缓存已刷新');
   } catch(e){status(e.message)}
   finally { $('save').disabled = false; }
 }
-$('save').onclick=()=>persist('PUT');
-$('remove').onclick=()=>persist('DELETE');
+$('save').onclick = persist;
 $('addFeed').onclick=()=>{draft.news.feeds.push({tag:'',url:'',enabled:true});rows(true);scheduleRefresh()};
 $('addEvent').onclick=()=>{draft.countdowns.push({title:'',targetDate:'',repeat:'none',pinned:false});rows(false);scheduleRefresh()};
 $('province').onchange=()=>{fillCities(provinceSel.value);fillDistricts(provinceSel.value,citySel.value);scheduleRefresh()};
@@ -607,7 +583,7 @@ document.querySelectorAll('[data-panel]').forEach(btn=>btn.onclick=()=>{
     for(const [id,orientation] of Object.entries(state.templates))
       $('template').add(new Option((orientation==='portrait'?'竖屏':'横屏')+' · '+names[id],id));
     await loadCities().catch(()=>{ $('cap').textContent+=' · 城市列表加载失败，保留原地区'; });
-    choose(Object.keys(state.profiles)[0]);
+    loadConfig();
   } catch(e){status(e.message)}
 })();
 

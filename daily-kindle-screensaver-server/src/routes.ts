@@ -133,11 +133,11 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     app.route<{ Params: { profile: string } }>({ method, url: '/api/profiles/:profile',
       handler: async (req, reply) => {
         if (!authorized(req)) return reply.code(401).send({ error: '管理令牌无效' });
-        const name = req.params.profile;
+        if (method === 'DELETE') return reply.code(400).send({ error: '不能删除全局配置' });
         try {
-          const result = profiles.change(name, method === 'PUT' ? req.body ?? {} : undefined);
-          pngCache.deletePrefix(name + ':');
-          return result ?? { ok: true };
+          const result = profiles.change(req.params.profile, req.body);
+          pngCache.deletePrefix('default:');
+          return result;
         } catch (err) {
           if ((err as NodeJS.ErrnoException).code) return reply.code(500).send({ error: '无法保存配置' });
           return reply.code(400).send({ error: (err as Error).message });
@@ -213,7 +213,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       async (req, reply) => {
         const name = req.params.profile;
         const p = profiles.get(name);
-        if (!p) return reply.code(404).send({ error: '档位不存在' });
+        if (!p) return reply.code(404).send({ error: '配置不存在' });
         const { mock, norotate } = req.query;
         return respond(reply, parseScreensaverQuery({ mock, norotate }), png, p, name);
       });
@@ -222,7 +222,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
         const mock = req.query.mock === '1';
         let p: Profile;
         try { p = validate({ ...req.body as object, configVersion: 1 }); }
-        catch { return reply.code(400).send({ error: '请检查档位、倒数日与 RSS 参数' }); }
+        catch { return reply.code(400).send({ error: '请检查配置、倒数日与 RSS 参数' }); }
         // A live draft with user-supplied feeds can perform the same requests as /api/rss/test.
         if (!mock && p.template === 'weather-news' && p.news.feeds.some(f => f.enabled !== false)
             && !authorized(req)) return reply.code(401).send({ error: '管理令牌无效' });
