@@ -189,7 +189,7 @@
     <div class="tabs">
       <button class="active" data-panel="basic">基础与模板</button>
       <button data-panel="countdown">倒数日</button>
-      <button data-panel="news">RSS 新闻源</button>
+      <button data-panel="news">RSS 新闻源 (Beta)</button>
     </div>
     <div id="basic">
       <div class="field"><label class="lbl" for="template">版面模板</label><select id="template"></select></div>
@@ -245,11 +245,15 @@
       <div id="events"></div><button id="addEvent">＋ 添加倒数日</button>
     </div>
     <div id="news" hidden>
-      <p class="sub">每日新闻版面支持最多三个 RSS 或 Atom 源。测试会由服务器访问该地址。</p>
+      <p class="sub">Beta 测试功能：单张图尽可能呈现完整新闻摘要。每日新闻版面支持最多三个 RSS 或 Atom 源。测试会由服务器访问该地址。</p>
       <div id="feeds"></div><button id="addFeed">＋ 添加新闻源</button>
       <div class="row3">
         <label>条数<select id="limit"><option>3</option><option>4</option><option>5</option></select></label>
-        <label>摘要行数<select id="summaryLines"><option>0</option><option>1</option><option>2</option></select></label>
+        <label>摘要行数<select id="summaryLines">
+          <option value="0">仅标题</option><option value="1">1 行</option>
+          <option value="2">精简 · 2 行</option><option value="3">适中 · 3 行</option>
+          <option value="4">推荐 · 4 行</option><option value="5">长摘要 · 5 行</option>
+          <option value="6">尽量完整 · 6 行</option></select></label>
         <label>缓存分钟数<input id="cacheTtlMinutes" type="number" min="60" max="240"></label>
         <label><input type="checkbox" id="aiSummary"> AI 摘要</label>
         <small>启用后将把标题与摘要发送至服务器配置的 AI 服务。</small>
@@ -401,8 +405,10 @@ function regionParts() {
   return { provZh, provEn, cityZh, cityEn, distZh, distEn, distId: distId[districtSel.value] || "" };
 }
 const names = { classic:'经典均衡', tearoff:'极简单向历', swiss:'极简大字报', dashboard:'气象仪表盘',
-  inkserif:'中式宋韵', portrait:'桌面日历', 'weather-news':'每日新闻', 'weather-news-portrait':'每日新闻',
-  'weather-countdown':'倒数日', 'weather-countdown-portrait':'倒数日' };
+  inkserif:'中式宋韵', portrait:'桌面日历', 'weather-news':'每日新闻 [Beta]', 'weather-news-portrait':'每日新闻 [Beta]',
+  'weather-countdown':'倒数日（双栏卡片）', 'weather-countdown-portrait':'倒数日（双栏卡片）',
+  'weather-countdown-bento':'倒数日（Bento 矩阵）', 'weather-countdown-bento-portrait':'倒数日（Bento 矩阵）',
+  'weather-countdown-focus':'倒数日（焦点看板）', 'weather-countdown-focus-portrait':'倒数日（焦点看板）' };
 let state, draft, timer, generation = 0, active, dirty = false;
 const status = message => $('status').textContent = message;
 const headers = () => ({'Content-Type':'application/json', ...($('token').value ? {Authorization:'Bearer '+$('token').value} : {})});

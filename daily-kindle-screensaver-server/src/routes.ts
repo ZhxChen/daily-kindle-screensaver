@@ -235,12 +235,24 @@ export function imageKey(name: string, version: number, params: ScreensaverQuery
 }
 
 function mockNews(p: Profile, long: boolean): Article[] {
-  return ['城市图书馆延长周末开放时间', '沿江步道新增三处观景台', '社区书展本周开幕',
-    '气象站发布周末出行提示', '秋季摄影作品展今日开放'].slice(0, p.news.limit).map((title, i) => ({
-      title: long ? title + ' · 超长新闻标题与 Kindle 阅读排版测试'.repeat(5) : title,
-      summary: '这是模拟新闻，用于检查中文、English 和数字 123 的混合排版。'.repeat(long ? 6 : 1),
-      link: '', guid: '', tag: p.news.feeds[i % p.news.feeds.length]?.tag,
-    }));
+  const stories = [
+    ['文化', '城市图书馆周末延时开放，新增夜间自习座位',
+      '本周六起，市图书馆总馆周末闭馆时间从下午六点延至晚上九点。二楼阅览室新增三百个自习座位，读者可提前一天预约。少儿馆仍按原时间开放，夜间还书可使用东门外的自助设备。'],
+    ['城市', '沿江步道新增三处观景台',
+      '滨江公园北段完成改造，沿线三处观景台今天向市民开放。新建的两公里无障碍坡道连接地铁站和亲水平台，沿途增设十二处饮水点。汛期水位上涨时，低处步道将临时关闭，游客可从堤顶绕行。'],
+    ['阅读', '社区书展开幕，旧书换阅持续一周',
+      '全市二十家社区书屋联合举办春季书展，首批上架图书超过一万册。居民可携带闲置图书到场交换，每人每天最多换取五本。活动结束后，剩余书籍将分类送往六所乡村学校，补充班级图书角。'],
+    ['交通', '周末增开六趟市郊列车',
+      '铁路部门将在周六和周日增开六趟市郊列车，重点覆盖上午进城和傍晚返程时段。增开列车沿途停靠四站，最短发车间隔缩至十五分钟。车站同步调整公交接驳时间，末班车延后半小时发车。'],
+    ['艺术', '城市摄影展首次展出百年前街景',
+      '市美术馆新展选取一百二十组老照片与当代摄影作品，以相同视角记录老城街巷、码头和市场的变化。展厅提供口述史录音和街区地图，观众可免费入场。展览持续六周，每周一闭馆。'],
+  ];
+  return stories.slice(0, p.news.limit).map(([tag, title, summary], i) => ({
+    title: long ? title + ' · 超长新闻标题与 Kindle 阅读排版测试'.repeat(5) : title,
+    summary: summary.repeat(long ? 5 : 1),
+    publishedAt: ['09:42', '09:15', '08:37', '07:55', '07:20'][i],
+    link: '', guid: '', tag: p.news.feeds[i % p.news.feeds.length]?.tag || tag,
+  }));
 }
 
 // Share only upstream results. Each render applies its own display labels.

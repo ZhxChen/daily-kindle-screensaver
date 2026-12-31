@@ -6,7 +6,7 @@ import Fastify from 'fastify';
 import sharp from 'sharp';
 import { XMLValidator } from 'fast-xml-parser';
 
-const dir = mkdtempSync('tmp/features-');
+const dir = mkdtempSync((process.env.TEST_TMPDIR || 'tmp') + '/features-');
 Object.assign(process.env, {
   DATA_DIR: dir, TZ: 'Asia/Shanghai', ADMIN_TOKEN: '', OPENAI_API_KEY: '',
   QWEATHER_API_KEY: 'offline', QWEATHER_API_HOST: 'example.invalid', RSS_BLOCK_PRIVATE_IP: 'false',
@@ -48,9 +48,9 @@ after(async () => {
   rmSync(dir, { recursive: true });
 });
 
-test('all ten layouts produce valid XML, Kindle grayscale PNG and upright 800×600 previews', async () => {
+test('all fourteen layouts produce valid XML, Kindle grayscale PNG and upright 800×600 previews', async () => {
   const { templates } = await list();
-  assert.equal(Object.keys(templates).length, 10);
+  assert.equal(Object.keys(templates).length, 14);
   for (const [id, orientation] of Object.entries(templates)) {
     const query = '?mock=1&template=' + id;
     const svg = await request('/preview.svg' + query);
@@ -92,7 +92,7 @@ test('atomic profile round trip, corruption backup, schema limits and default pr
     assert.equal(new Profiles(path).get('portrait').template, 'portrait');
     assert.ok(readdirSync(path).some(file=>file.includes('.bak-') && readFileSync(path+'/'+file,'utf8')===raw));
   }
-  for (const bad of [{limit:6},{summaryLines:3},{cacheTtlMinutes:59},{feeds:Array(4).fill({url:base})},
+  for (const bad of [{limit:6},{summaryLines:7},{summaryLines:-1},{summaryLines:1.5},{cacheTtlMinutes:59},{feeds:Array(4).fill({url:base})},
     {feeds:[{url:'file:///foo'}]}]) assert.throws(()=>validate({...p,news:{...p.news,...bad}}));
   assert.throws(()=>validate({...p,countdowns:Array(11).fill({})}));
 });
@@ -245,4 +245,104 @@ test('draft uses the requested city bits, local countdown, and safe XML escaping
   assert.equal(XMLValidator.validate(svg), true);
   p.displayTag = '3';
   assert.match((await preview()).body, /金东区 · 金华市/);
+});
+
+test('all summary settings persist, including older one- and two-line profiles', () => {
+  const path = dir + '/summary-options';
+  const store = new Profiles(path);
+  const p = defaults('weather-news');
+  assert.equal(p.news.summaryLines, 4);
+  for (let i = 0; i <= 6; i++) {
+    p.news.summaryLines = i;
+    store.change('brief', p);
+    assert.equal(new Profiles(path).get('brief').news.summaryLines, i);
+  }
+});
+
+test('RSS and Atom display local publication dates and ignore invalid dates', () => {
+  const today = localDay(new Date());
+  const feed = fields => parseFeed('<rss><channel><item><title>新闻</title>' + fields + '</item></channel></rss>')[0];
+  assert.equal(feed('<pubDate>' + today + 'T08:15:00+08:00</pubDate>').publishedAt, '08:15');
+  assert.equal(feed('<dc:date>2001-06-10T22:15:00Z</dc:date>').publishedAt, '06-11');
+  assert.equal(feed('<pubDate>invalid</pubDate>').publishedAt, undefined);
+  const entry = fields => parseFeed(atom.replace('</entry>', fields + '</entry>'))[0];
+  const updated = '<updated>2001-07-12T10:00:00Z</updated>';
+  assert.equal(entry(updated).publishedAt, '07-12');
+  assert.equal(entry('<published>2001-07-11T10:00:00Z</published>' + updated).publishedAt, '07-11');
+});
+
+function validSvg(svg) {
+  assert.equal(XMLValidator.validate(svg), true);
+  assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
+}
+
+test('countdown cards handle zero to three events, pinned, yearly, countup and overflow', async () => {
+  const events = [
+    { title:'纪念 & 日'.repeat(14), note:'长备注'.repeat(75), targetDate:'2000-02-29', repeat:'countup', pinned:true },
+    { title:'年末', targetDate:'2000-12-31', repeat:'yearly', pinned:false },
+    { title:'今天', targetDate:localDay(new Date()), repeat:'none', pinned:false },
+  ];
+  for (const id of Object.keys((await list()).templates).filter(id => id.startsWith('weather-countdown'))) {
+    const p = defaults(id);
+    for (let n = 0; n <= 3; n++) {
+      p.countdowns = events.slice(0, n);
+      p.night = n % 2 ? 'on' : 'off';
+      const {body} = await request('/api/preview.svg?mock=1','POST',p);
+      validSvg(body);
+      assert.equal((body.match(/<clipPath id="event/g) || []).length, n);
+      if (!n) assert.match(body, /暂无倒数日/);
+      else {
+        assert.match(body, /置顶/);
+        assert.match(body, /持续记录中/);
+        assert.match(body, /纪念 &amp; 日/);
+        assert.match(body, /…/);
+      }
+      if (n === 3) assert.match(body, /剩余 0 天/);
+    }
+  }
+});
+
+test('news uses actual article count, fills the last row and respects summary limits', async () => {
+  const {layout} = await import('../src/render/layouts.ts');
+  const {getMockWeatherData} = await import('../src/weather/weatherTransform.ts');
+  const {buildCalendarData} = await import('../src/calendar/calendarTransform.ts');
+  const weather = getMockWeatherData(), calendar = buildCalendarData(new Date(), 'Asia/Shanghai');
+  const articles = Array.from({length:5}, (_, i) => ({
+    title:i === 1 ? '短标题' : '新闻 & 长标题'.repeat(50), summary:'摘'.repeat(500), publishedAt:'08:52',
+    tag:'栏目'.repeat(10), link:'', guid:'',
+  }));
+  for (const id of ['weather-news','weather-news-portrait']) {
+    const p = defaults(id);
+    for (let n = 0; n <= 5; n++) for (const lines of [0,4,6]) {
+      p.news.limit = n < 3 ? 5 : n;
+      p.news.summaryLines = lines;
+      p.night = lines === 4 ? 'on' : 'off';
+      const svg = layout(weather,calendar,p,n < 3 ? articles.slice(0,n) : articles);
+      validSvg(svg);
+      if (!n) assert.match(svg,/暂无新闻/);
+      const cards = [...svg.matchAll(/<clipPath id="story\d"><rect [^>]* width="(\d+)"[\s\S]*?<\/g>/g)];
+      assert.equal(cards.length,n);
+      cards.forEach(([card,width],i) => {
+        assert.match(card,/08:52/);
+        const full = !i || n === 2 || (n === 4 && i === 3);
+        assert.equal(Number(width) > 800,full);
+        const actual = (card.match(/>摘/g) || []).length;
+        assert.ok(lines ? actual >= 2 && actual <= lines : actual === 0);
+        if (n === 3 && i) assert.equal(actual,lines);
+      });
+    }
+  }
+});
+
+test('panel script parses and names all layouts and summary choices', async () => {
+  const {execFileSync} = await import('node:child_process');
+  const html = readFileSync('public/index.html','utf8');
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  execFileSync(process.execPath,['--check'],{input:script});
+  assert.match(html,/RSS 新闻源 \(Beta\)/);
+  assert.equal(script.match(/每日新闻 \[Beta\]/g).length,2);
+  const names = script.match(/const names = \{[^}]+\}/)[0];
+  for (const id of Object.keys((await list()).templates)) assert.ok(names.includes(id + (id.includes('-') ? "':" : ':')));
+  const select = html.match(/<select id="summaryLines">([\s\S]*?)<\/select>/)[1];
+  for (let i=0; i<=6; i++) assert.ok(select.includes('value="'+i+'"'));
 });

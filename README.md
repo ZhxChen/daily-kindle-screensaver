@@ -75,7 +75,7 @@ docker compose up -d
 
 服务运行后，在浏览器中访问 `http://<your-server-ip>:3000/` 即可打开**配置面板 UI**。选择机型、地区与模板后，保存档位并复制链接。默认横屏链接为 `/p/landscape/screensaver.png`，竖屏为 `/p/portrait/screensaver.png`。保留原有 `/screensaver.png` 地址即可继续使用无状态模式。
 
-十套版面支持天气日历、倒数日与 RSS 新闻。档位和可选 AI 摘要缓存保存在 Compose 文件旁的 `data/`。默认局域网免登录，请勿直接暴露公网。管理令牌、私网访问限制与 AI 服务配置见[服务端说明](daily-kindle-screensaver-server/README.md)。
+共 14 套版面，包括 6 套天气日历、双栏卡片 / Bento 矩阵 / 焦点看板三种横竖屏倒数日，以及横竖屏每日新闻（Beta）。新闻支持 RSS 和 Atom，默认每篇最多显示 4 行摘要。档位和可选 AI 摘要缓存保存在 Compose 文件旁的 `data/`。默认局域网免登录，请勿直接暴露公网。管理令牌、私网访问限制与 AI 服务配置见[服务端说明](daily-kindle-screensaver-server/README.md)。
 
 
 ---

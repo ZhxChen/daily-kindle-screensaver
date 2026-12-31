@@ -32,7 +32,7 @@ export function defaults(template: Template): Profile {
     template, orientation: templates[template], configVersion: 1,
     width, height, night: nightMode, locationId: appConfig.weather.locationId,
     displayTag: '3', countdowns: [],
-    news: { feeds: [], limit: 5, summaryLines: 2, cacheTtlMinutes: 120, aiSummary: false },
+    news: { feeds: [], limit: 5, summaryLines: 4, cacheTtlMinutes: 120, aiSummary: false },
   };
 }
 
@@ -59,7 +59,7 @@ export function validate(input: unknown): Profile {
       !p.night || sanitizeNightMode(p.night) !== p.night ||
       !Array.isArray(p.countdowns) || p.countdowns.length > 10 ||
       !Array.isArray(n.feeds) || n.feeds.length > 3 ||
-      !integer(n.limit, 3, 5) || !integer(n.summaryLines, 0, 2) ||
+      !integer(n.limit, 3, 5) || !integer(n.summaryLines, 0, 6) ||
       !integer(n.cacheTtlMinutes, 60, 240) || typeof n.aiSummary !== 'boolean') {
     throw new Error('档位参数无效');
   }

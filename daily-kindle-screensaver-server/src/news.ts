@@ -5,8 +5,10 @@ import { isIP, type LookupFunction } from 'node:net';
 import ipaddr from 'ipaddr.js';
 import { XMLParser } from 'fast-xml-parser';
 import { validUrl, type Profile } from './profiles.js';
+import { localDay } from './countdowns.js';
+import { fmtTime } from './render/svgUtils.js';
 
-export interface Article { title: string; summary: string; link: string; guid: string; tag?: string }
+export interface Article { title: string; summary: string; link: string; guid: string; tag?: string; publishedAt?: string }
 const entities: Record<string, string> = {
   amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', hellip: '…',
   ldquo: '“', rdquo: '”', mdash: '—', ndash: '–', rsquo: '’', lsquo: '‘',
@@ -59,7 +61,17 @@ export function parseFeed(xml: string): Article[] {
     const title = clean(content(item?.title)).slice(0, 1024);
     if (!title) continue;
     const link = [item.link].flat().find(l => !l?.['@_rel'] || l['@_rel'] === 'alternate');
-    articles.push({ title, link: content(link?.['@_href'] ?? link).slice(0, 2048),
+    // removeNSPrefix maps dc:date to date.
+    const published = [item.pubDate, item.date, item.published, item.updated]
+      .map(value => new Date(content(value))).find(date => Number.isFinite(+date));
+    articles.push({ title,
+      // A cached feed may survive midnight, including during stale fallback.
+      get publishedAt() {
+        if (!published) return undefined;
+        const day = localDay(published);
+        return day === localDay(new Date()) ? fmtTime(published) : day.slice(5);
+      },
+      link: content(link?.['@_href'] ?? link).slice(0, 2048),
       guid: content(item.guid ?? item.id).slice(0, 1024),
       summary: clean(content(item.description || item.summary || item.encoded || item.content)).slice(0, 4096) });
     if (articles.length >= 30) break;

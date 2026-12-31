@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import Fastify from 'fastify';
 import sharp from 'sharp';
 
-const dataDir = mkdtempSync('tmp/regression-');
+const dataDir = mkdtempSync((process.env.TEST_TMPDIR || 'tmp') + '/regression-');
 Object.assign(process.env, {
   DATA_DIR: dataDir,
   TZ: 'Asia/Shanghai', QWEATHER_API_HOST: 'example.invalid', QWEATHER_API_KEY: 'test-only',
