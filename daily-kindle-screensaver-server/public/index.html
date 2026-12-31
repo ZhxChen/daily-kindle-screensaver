@@ -432,10 +432,15 @@ function sync() {
   resNote.textContent = '设备分辨率 '+dev.w+' × '+dev.h;
   $('dlNote').textContent = 'displayTag = '+draft.displayTag;
   const {width,height,locationId,displayTag,night,template} = draft;
-  const legacy = $('mode').value==='old';
+  const mode = $('mode');
+  const requiresProfile = !state.statelessTemplates.includes(template);
+  mode.querySelector('option[value="old"]').disabled = requiresProfile;
+  if (requiresProfile) mode.value = 'new';
+  const legacy = mode.value === 'old';
   urlBox.textContent = BASE + (legacy ? '/screensaver.png?'+new URLSearchParams({width,height,locationId,displayTag,night,template})
     : '/p/'+active+'/screensaver.png');
-  urlFoot.textContent = legacy ? '无状态链接仅携带基础设置，倒数日和 RSS 需使用档位链接。' :
+  urlFoot.textContent = requiresProfile ? '倒数日与 RSS 新闻依赖服务端保存配置，仅支持档位链接。修改后请保存。' :
+    legacy ? '无状态链接仅携带基础设置。' :
     '档位链接始终读取已保存版本。修改后请保存。';
 }
 function scheduleRefresh() {

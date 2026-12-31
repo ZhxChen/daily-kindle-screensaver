@@ -7,7 +7,7 @@ import { buildCalendarData } from './calendar/calendarTransform.js';
 import { renderScreensaverSvg } from './render/renderScreensaverSvg.js';
 import { layout } from './render/layouts.js';
 import { Profiles, defaults, validate, type Profile } from './profiles.js';
-import { templates } from './templates.js';
+import { statelessTemplates, templates } from './templates.js';
 import { News, fetchFeed, type Article } from './news.js';
 import { Summaries } from './summary.js';
 import { localDay } from './countdowns.js';
@@ -125,7 +125,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   const authorized = (req: FastifyRequest) => !process.env.ADMIN_TOKEN ||
     req.headers.authorization === 'Bearer ' + process.env.ADMIN_TOKEN;
   app.get('/api/profiles', async (_, reply) => reply.header('Cache-Control', 'no-store').send({
-    profiles: profiles.all, templates, aiConfigured: !!process.env.OPENAI_API_KEY,
+    profiles: profiles.all, templates, statelessTemplates: Object.keys(statelessTemplates),
+    aiConfigured: !!process.env.OPENAI_API_KEY,
     adminAuthEnabled: !!process.env.ADMIN_TOKEN,
   }));
   for (const method of ['PUT', 'DELETE'] as const) {

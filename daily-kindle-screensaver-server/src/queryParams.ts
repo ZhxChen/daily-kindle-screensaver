@@ -1,11 +1,11 @@
-import { templates, type Template } from './templates.js';
+import { statelessTemplates, type StatelessTemplate } from './templates.js';
 /**
  * Typed parsing/validation for /screensaver.png and /preview.svg query strings.
  * Query values arrive as strings (or string[]); we coerce and clamp safely.
  */
 
 export interface ScreensaverQuery {
-  template?: Template;
+  template?: StatelessTemplate;
   width?: number;
   height?: number;
   night?: string;
@@ -19,7 +19,7 @@ export interface ScreensaverQuery {
 }
 
 export interface ScreensaverQueryInput {
-  template?: Template;
+  template?: StatelessTemplate;
   width?: number;
   height?: number;
   night?: string;
@@ -39,7 +39,7 @@ export const screensaverQuerySchema = {
   type: 'object',
   additionalProperties: false,
   properties: {
-    template: { type: 'string', enum: Object.keys(templates) },
+    template: { type: 'string', enum: Object.keys(statelessTemplates) },
     width: { type: 'integer', minimum: 400, maximum: 2500 },
     height: { type: 'integer', minimum: 400, maximum: 2500 },
     night: { type: 'string', pattern: '^(?:off|on|auto|(?:[01]?\\d|2[0-3])-(?:[01]?\\d|2[0-3]))$' },

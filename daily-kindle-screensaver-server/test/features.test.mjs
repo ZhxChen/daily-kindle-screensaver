@@ -49,11 +49,21 @@ after(async () => {
 });
 
 test('all fourteen layouts produce valid XML, Kindle grayscale PNG and upright 800×600 previews', async () => {
-  const { templates } = await list();
+  const { templates, statelessTemplates } = await list();
+  const weather = ['classic', 'tearoff', 'swiss', 'dashboard', 'inkserif', 'portrait'];
+  assert.deepEqual(statelessTemplates.sort(), weather.sort());
   assert.equal(Object.keys(templates).length, 14);
   for (const [id, orientation] of Object.entries(templates)) {
-    const query = '?mock=1&template=' + id;
-    const svg = await request('/preview.svg' + query);
+    const saved = !weather.includes(id);
+    const prefix = saved ? '/p/layout' : '';
+    const query = saved ? '?mock=1' : '?mock=1&template=' + id;
+    if (saved) {
+      for (const path of ['/screensaver.png', '/preview.svg']) {
+        assert.equal((await request(path + '?template=' + id)).statusCode, 400, path + ' ' + id);
+      }
+      assert.equal((await request('/api/profiles/layout', 'PUT', defaults(id))).statusCode, 200, id);
+    }
+    const svg = await request(prefix + '/preview.svg' + query);
     assert.equal(svg.statusCode, 200);
     assert.equal(XMLValidator.validate(svg.body), true, id);
     assert.doesNotMatch(svg.body, /NaN|undefined/);
@@ -65,7 +75,14 @@ test('all fourteen layouts produce valid XML, Kindle grayscale PNG and upright 8
     const portrait = orientation === 'portrait';
     for (const [extra, width, height] of [['',1264,1680], ['&norotate=1',portrait?1264:1680,portrait?1680:1264],
       ['&width=600&height=800&norotate=1',portrait?600:800,portrait?800:600]]) {
-      const r = await request('/screensaver.png' + query + extra);
+      let flags = extra;
+      if (saved && extra.includes('width=')) {
+        const small = { ...defaults(id), width: 600, height: 800 };
+        assert.equal((await request('/api/profiles/layout', 'PUT', small)).statusCode, 200, id);
+        flags = '&norotate=1';
+      }
+      const r = await request(prefix + '/screensaver.png' + query + flags);
+      assert.equal(r.statusCode, 200, id);
       const meta = await sharp(r.rawPayload).metadata();
       assert.deepEqual([meta.format,meta.width,meta.height,meta.channels], ['png',width,height,1], id);
     }

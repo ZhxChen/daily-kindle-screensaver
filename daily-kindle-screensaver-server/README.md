@@ -23,7 +23,7 @@
 | 倒数日 · 焦点看板 | `weather-countdown-focus` | `weather-countdown-focus-portrait` |
 | 倒数日 · 双栏卡片 | `weather-countdown` | `weather-countdown-portrait` |
 
-请求指定模板时，服务端按方向排列长短边并等比缩放。横屏 PNG 默认旋转 270°，竖屏和预览无需旋转。旧链接不带 `template` 时沿用经典版面和原尺寸规则。无状态链接不读取档位的新闻源或倒数日。
+请求指定模板时，服务端按方向排列长短边并等比缩放。横屏 PNG 默认旋转 270°，竖屏和预览无需旋转。旧链接不带 `template` 时沿用经典版面和原尺寸规则。无状态链接 `/screensaver.png` 和 `/preview.svg` 仅支持上表「天气日历」中的 6 套纯天气模板。指定新闻或倒数日模板会返回 HTTP 400，请保存配置并使用档位链接。
 
 ### 档位与数据目录
 
